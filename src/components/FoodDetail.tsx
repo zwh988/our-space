@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { ArrowLeft, CalendarCheck, Clock, ExternalLink, Globe, MapPin, Navigation, Pencil, Phone, RotateCcw, Star, Trash2, X } from 'lucide-react'
 import type { FoodPlace, FoodVisit } from '../lib/types'
 import { directionsLink, googlePlacesEnabled, mapsLink, placeDetails, placePhotoUrl, type PlaceDetails, type PlacePhotoRef } from '../lib/places'
@@ -24,7 +25,8 @@ export function FoodDetail({ placeId, onClose }: { placeId: string; onClose(): v
   const place = food.place(placeId)
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    // Escape closes the detail, unless a dialog is open on top of it: then Escape is the dialog's.
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !document.querySelector('dialog[open]') && onClose()
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
@@ -69,6 +71,18 @@ function PlaceBody({ place, onGone }: { place: FoodPlace; onGone(): void }) {
   const [editOpen, setEditOpen] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const adder = memberById(place.addedBy)
+
+  // Keep the list behind the detail on the place's own tab: logging the first visit moves it to
+  // Visited, deleting the last visit moves it back to To try.
+  const { pathname } = useLocation()
+  const navigate = useNavigate()
+  const visited = visits.length > 0
+  useEffect(() => {
+    const tab = pathname.endsWith('/visited') ? 'visited' : pathname.endsWith('/to-try') ? 'to-try' : null
+    const want = visited ? 'visited' : 'to-try'
+    // Only the open place carries over; each tab has its own sorts and filters.
+    if (tab && tab !== want) navigate(`/explore/food/${want}?p=${encodeURIComponent(place.id)}`, { replace: true })
+  }, [visited, pathname, navigate, place.id])
 
   useEffect(() => {
     let alive = true

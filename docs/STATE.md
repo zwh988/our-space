@@ -3,6 +3,7 @@
 _Last updated: 2026-12-04_
 
 ## Latest changes
+- **Fixes** (2026-12-04): Escape inside a dialog no longer also closes the movie or place detail behind it. An open place now follows its tab: logging its first visit switches the list to Visited, and deleting its last visit switches back to To try.
 - **Art is now replaceable files** (2026-12-04): every code-drawn picture is a PNG in `public/art/`: 7 illustrations, 6 avatars, 6 decorations, logo, app icon and paper texture. The app loads those files, so redrawing one means saving over it. `docs/ASSETS.md` lists every file, its size and where it appears. `npm run art` regenerates missing PNGs from the original drawings (moved to `src/art-source/`). `npm run icons` now builds the PWA icons and `favicon.png` from `public/art/app-icon.png` and `logo.png`; `favicon.svg` is gone. Verified in demo mode: all images load on Home, Watch, Settings and Food.
 - **Food places** (2026-12-04): Explore → Food places is live, with **To try** and **Visited** tabs.
   - "Add a place" searches Google Maps and prefills name, cuisine, area and price, which you can edit. Places can also be added by hand, and marked as already visited when added.
@@ -73,5 +74,3 @@ _Last updated: 2026-12-04_
 - JS bundle is about 580 kB (170 kB gzipped). Route-level code splitting would help.
 - No automated tests yet.
 - Open spec decisions (SPEC §11): manual movie-entry fallback, notifications, final branding.
-- Escape inside a dialog also closes the detail panel behind it (movies and food). Small, pre-existing.
-- After adding a place as already visited, the URL stays on the To try tab while its detail is open.

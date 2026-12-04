@@ -39,7 +39,8 @@ export function MovieDetail({ kind, tmdbId, onClose }: { kind: MediaKind; tmdbId
   }, [kind, tmdbId, complete])
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    // Escape closes the detail, unless a dialog is open on top of it: then Escape is the dialog's.
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !document.querySelector('dialog[open]') && onClose()
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
