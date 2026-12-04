@@ -33,6 +33,15 @@ jobs:
             echo "::error::Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY under Settings → Secrets and variables → Actions → Variables."
             exit 1
           fi
+          # The value box should hold only the value, e.g. https://abc.supabase.co (no "NAME =", quotes or spaces).
+          if ! [[ "$VITE_SUPABASE_URL" =~ ^https://[A-Za-z0-9.:/_-]+$ ]]; then
+            echo "::error::VITE_SUPABASE_URL must be just the URL, starting with https:// (no name, quotes or spaces)."
+            exit 1
+          fi
+          if ! [[ "$VITE_SUPABASE_ANON_KEY" =~ ^[A-Za-z0-9._-]+$ ]]; then
+            echo "::error::VITE_SUPABASE_ANON_KEY must be just the key (no name, quotes or spaces)."
+            exit 1
+          fi
       - run: npm ci
       - run: npm run build
         env:
