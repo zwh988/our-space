@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { backend } from '../data/backend'
 import { errorMessage } from '../lib/format'
+import { displayLogin } from '../lib/login'
 import { useSession } from '../state/Session'
 import { Logo } from '../components/Logo'
 import { AvatarPicker } from './Settings'
@@ -53,7 +54,7 @@ export function Onboarding({ error: loadError }: { error: string | null }) {
         <Tape className="auth-tape" color="var(--mint-soft)" />
         <Logo size={40} />
         <h2>Welcome! Let’s set up your space.</h2>
-        <p className="muted small">Signed in as {user?.email}</p>
+        <p className="muted small">Signed in as {displayLogin(user?.email)}</p>
         <div className="segmented" role="tablist">
           <button type="button" role="tab" aria-selected={mode === 'create'} className={mode === 'create' ? 'on' : ''} onClick={() => setMode('create')}>
             Start a new space

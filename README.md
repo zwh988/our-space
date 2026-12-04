@@ -20,7 +20,7 @@ Without Supabase settings the app runs in **demo mode**: sample data stored in t
 ### 1. Supabase
 1. Create a Supabase project.
 2. Apply the schema: run `supabase/migrations/*.sql` in filename order in the SQL editor, or `npx supabase link` then `npx supabase db push --remote`.
-3. **Auth → Users → Add user:** create both accounts (email + password).
+3. **Auth → Users → Add user:** create both accounts. The app signs in with **usernames**: create each as `<username>@our-space.invalid` (e.g. `alex@our-space.invalid`) with a password and **Auto Confirm User** ticked. People then sign in as just `alex`. Forgotten passwords are reset here in the dashboard; no email is ever sent.
 4. **Auth → Providers → Email:** turn off "Allow new users to sign up", so only those two accounts exist.
 5. TMDB proxy: get a TMDB "API Read Access Token" (themoviedb.org → Settings → API), then:
    ```bash

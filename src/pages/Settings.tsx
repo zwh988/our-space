@@ -8,6 +8,7 @@ import { useCollection } from '../state/Collection'
 import { useToast } from '../state/Toasts'
 import { AVATARS, AVATAR_KEYS, PixelAvatar } from '../components/PixelAvatar'
 import { errorMessage, formatDate, todayISO } from '../lib/format'
+import { displayLogin } from '../lib/login'
 import { TIERS } from '../lib/tiers'
 import { TierBadge } from '../components/TierBadge'
 import { ConfirmDialog } from '../components/Dialog'
@@ -86,7 +87,7 @@ export function Settings() {
       <div className="settings-grid">
         <section className="card">
           <h2>Your profile</h2>
-          <p className="muted small">Signed in as {user?.email}</p>
+          <p className="muted small">Signed in as {displayLogin(user?.email)}</p>
           <label className="field">
             <span>Display name</span>
             <input value={name} maxLength={40} onChange={(e) => setName(e.target.value)} />

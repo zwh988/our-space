@@ -14,7 +14,8 @@ export interface Backend {
 
   getUser(): Promise<SessionUser | null>
   onAuthChange(cb: (user: SessionUser | null) => void): () => void
-  signIn(email: string, password: string): Promise<void>
+  /** `login` is a username (or, for older accounts, a full email address). */
+  signIn(login: string, password: string): Promise<void>
   signOut(): Promise<void>
 
   getMembership(): Promise<Membership | null>

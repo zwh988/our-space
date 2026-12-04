@@ -3,6 +3,7 @@
 _Last updated: 2026-12-04_
 
 ## Latest changes
+- **Usernames instead of emails:** sign-in asks for a username, which `src/lib/login.ts` maps to `<username>@<VITE_LOGIN_EMAIL_DOMAIN>` (default `our-space.invalid`, which can never receive mail). A full email still works for older accounts. Existing hosted accounts need their email changed to the username form.
 - **Hosted project live** (`klbiuyxihsqfqpxtsghh`, Tokyo): all 4 migrations applied. The initial migration no longer uses pgcrypto, which isn't on the search path on hosted Supabase; the test harness no longer loads it either. Verified live: `keepalive()` returns ok; signed-out callers get 401 on tables and RPCs; sign-ups are disabled.
 - **TMDB proxy hardening:** the gateway's `verify_jwt` accepts the public publishable key, so the function now also checks for a real signed-in user via `/auth/v1/user`. This is written but **not yet deployed**: the CLI needs the owner's confirmation. `TMDB_READ_TOKEN` is not set yet.
 - `.env.local` holds the project URL and the publishable key (gitignored).

@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { SUPABASE_ANON_KEY } from '../lib/config'
 import { getSupabase } from '../lib/supabase'
+import { loginToEmail } from '../lib/login'
 import type { Collection, Membership, Movie, MovieMeta, Rating, SessionUser, WatchedRecord, WatchlistEntry } from '../lib/types'
 import type { Backend } from './backend'
 
@@ -105,9 +106,9 @@ export function createSupabaseBackend(): Backend {
       return () => data.subscription.unsubscribe()
     },
 
-    async signIn(email, password) {
-      const { error } = await sb().auth.signInWithPassword({ email, password })
-      if (error) throw new Error(error.message === 'Invalid login credentials' ? 'That email and password don’t match.' : error.message)
+    async signIn(login, password) {
+      const { error } = await sb().auth.signInWithPassword({ email: loginToEmail(login), password })
+      if (error) throw new Error(error.message === 'Invalid login credentials' ? 'That username and password don’t match.' : error.message)
     },
 
     async signOut() {

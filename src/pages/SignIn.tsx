@@ -8,7 +8,7 @@ import { PixelAvatar } from '../components/PixelAvatar'
 import { Heart, PixelStar, Sparkle, Tape } from '../components/Decor'
 
 export function SignIn() {
-  const [email, setEmail] = useState('')
+  const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -18,7 +18,7 @@ export function SignIn() {
     setBusy(true)
     setError(null)
     try {
-      await backend.signIn(email.trim(), password)
+      await backend.signIn(username.trim(), password)
     } catch (err) {
       setError(errorMessage(err))
     } finally {
@@ -53,8 +53,17 @@ export function SignIn() {
         ) : (
           <form onSubmit={submit} className="auth-form">
             <label className="field">
-              <span>Email</span>
-              <input type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+              <span>Username</span>
+              <input
+                type="text"
+                autoComplete="username"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                required
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+              />
             </label>
             <label className="field">
               <span>Password</span>

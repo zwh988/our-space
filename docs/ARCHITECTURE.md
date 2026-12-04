@@ -15,7 +15,7 @@ Browser (React PWA, GitHub Pages)
 
 Supabase project
   Postgres + RLS          supabase/migrations/*.sql
-  Auth (GoTrue)           email + password, sign-ups disabled after the two accounts exist
+  Auth (GoTrue)           username + password (stored as <username>@our-space.invalid), sign-ups disabled
   Realtime                pushes changes to the partner's devices
   Edge Function `tmdb`    supabase/functions/tmdb — read-only TMDB proxy holding the token;
                           checks for a real user session itself (the gateway also lets the publishable key through)
@@ -52,6 +52,7 @@ Supabase project
 |---|---|---|
 | `VITE_SUPABASE_URL` | `.env.local` / CI variable | Backend API URL (managed or self-hosted) |
 | `VITE_SUPABASE_ANON_KEY` | `.env.local` / CI variable | Public anon key (safe in the browser; RLS protects data) |
+| `VITE_LOGIN_EMAIL_DOMAIN` | `.env.local` / CI variable | Usernames sign in as `<username>@<domain>`; default `our-space.invalid` (a domain that can never receive mail) |
 | `VITE_TMDB_PROXY_URL` | optional | TMDB proxy endpoint; defaults to `<VITE_SUPABASE_URL>/functions/v1/tmdb` |
 | `VITE_TMDB_READ_TOKEN` | `.env.local` only, dev | Optional direct TMDB access while developing; leave empty in production |
 | `BASE_PATH` | CI | Site base path, e.g. `/our-space/` on GitHub Pages |
