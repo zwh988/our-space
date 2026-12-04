@@ -3,7 +3,7 @@ import { Dices, SlidersHorizontal } from 'lucide-react'
 import { useSession } from '../state/Session'
 
 /**
- * The picker button, sort menu and collapsible filters shared by the Food places, Date ideas and Tasks lists.
+ * The picker button, sort menu and collapsible filters shared by the Food places, Date ideas, Tasks and Calendar pages.
  * The page supplies its own filter fields as children.
  */
 export function ListToolbar({
@@ -19,10 +19,10 @@ export function ListToolbar({
   /** The random-picker button; leave out for lists without one. */
   pickerLabel?: string
   onPick?(): void
-  sort: string
-  onSort(v: string): void
-  /** Sort keys and labels. A `partner` sort is hidden until there's a partner. */
-  sorts: Record<string, string>
+  sort?: string
+  onSort?(v: string): void
+  /** Sort keys and labels (leave out for lists without a sort). A `partner` sort is hidden until there's a partner. */
+  sorts?: Record<string, string>
   activeFilters: number
   onClearFilters(): void
   children: ReactNode
@@ -38,18 +38,20 @@ export function ListToolbar({
           </button>
         )}
         <span className="spacer" />
-        <label className="select-wrap">
-          <span className="sr-only">Sort</span>
-          <select value={sort} onChange={(e) => onSort(e.target.value)}>
-            {Object.entries(sorts)
-              .filter(([k]) => k !== 'partner' || partner)
-              .map(([k, v]) => (
-                <option key={k} value={k}>
-                  {v}
-                </option>
-              ))}
-          </select>
-        </label>
+        {sorts && onSort && (
+          <label className="select-wrap">
+            <span className="sr-only">Sort</span>
+            <select value={sort} onChange={(e) => onSort(e.target.value)}>
+              {Object.entries(sorts)
+                .filter(([k]) => k !== 'partner' || partner)
+                .map(([k, v]) => (
+                  <option key={k} value={k}>
+                    {v}
+                  </option>
+                ))}
+            </select>
+          </label>
+        )}
         <button className={`btn icon-text ${showFilters || activeFilters ? 'on' : ''}`} onClick={() => setShowFilters((v) => !v)} aria-expanded={showFilters}>
           <SlidersHorizontal size={18} aria-hidden /> <span className="hide-compact">Filters</span>
           {activeFilters > 0 && <span className="count">{activeFilters}</span>}

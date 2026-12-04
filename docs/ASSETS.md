@@ -41,6 +41,7 @@ These are shown in empty lists, errors and page headers, at about 160×120 on sc
 | `bowl.png` | 480×360 | Food places header, empty lists, places with no photo |
 | `jar.png` | 480×360 | Date ideas header, empty lists, the top of every idea's detail |
 | `checklist.png` | 480×360 | Tasks header, empty lists, the top of every task's detail |
+| `calendar.png` | 480×360 | Calendar header, empty Upcoming list, the top of every event's detail |
 | `clapper.png` | 360×300 | Watch page header (top right) |
 
 Leave some empty space around the drawing. The current art keeps a soft shadow ellipse at the bottom; that's optional.

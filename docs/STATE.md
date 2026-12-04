@@ -3,6 +3,20 @@
 _Last updated: 2026-12-05_
 
 ## Latest changes
+- **Calendar** (2026-12-05): Plans → Calendar is built, with **Month** and **Upcoming** views. The design was agreed with the owner before building. **Not live yet:** the migration needs applying, then a push.
+  - An event has a title, one date or a start and end date, all day or a start time (optional end time), a category (Us, Family & friends, Work, Travel, Birthdays, each with a colour), who it's for (both of us, me, partner), an optional place (a Maps search link) and notes. Times are wall-clock with no time zone. Repeats: every N weeks, months or years, with an optional end date; edits apply to all occurrences.
+  - Month is a Monday-first grid; the chosen day's agenda sits beside it when the page is at least 760 px wide (a container query), below it otherwise. Days show titled chips from 560 px, coloured dots below that. Upcoming lists the next 60 days. Filters: for whom, category, and "Show tasks' due dates" (on by default; open tasks can be ticked there).
+  - Date ideas: "Plan it" opens the event form prefilled and linked to the idea. Once a planned day has passed, the idea asks "Did you do it?" and "We did it" marks it done on that date. An idea planned for later shows "Planned for …" with a link to the calendar.
+  - Home has a lazy "Coming up" card (the next 7 days); Plans has a live Calendar card; the Calendar placeholder is gone.
+  - **Decision (2026-12-05): no Google/Apple calendar integration for now; a later improvement.** When it's wanted: first a read-only subscription (ICS) feed per household behind a secret URL, which Google and Apple calendars can subscribe to (one edge function); importing an external calendar from a pasted secret ICS link could follow; skip OAuth and two-way sync.
+  - Schema: migration `20261205140000_calendar.sql` adds `calendar_events` (see ARCHITECTURE → Database). `npm run test:db` runs **138 checks**, all passing (19 new: RLS, membership and same-household link checks, date/time constraints, the date-idea link cleared on delete, anon).
+  - Tests: `npm test` runs **57 tests**, all passing: unit tests for repeat expansion (month-end clamping, until dates, multi-day spans, skip-ahead over long ranges), the month grid, labels and the next occurrence; demo flows (add a timed event and delete it; plan a date idea, then confirm a past plan, which moves the idea to Done with that date; Home's Coming up).
+  - Date helpers shared by Tasks and Calendar moved to `src/lib/days.ts` (`lib/tasks.ts` re-exports them).
+  - First-load JS, gzipped (entry chunk + preloads, gzip level 9): **160.7 kB before → 161.5 kB after** (+0.8 kB: the Calendar provider and its backend methods, which Home and Plans need for their counts). The Calendar page, Home card, form and detail are separate chunks. The real build contains no sample events (checked by searching the build).
+  - Export: format version 5 adds `calendar.events` (with the linked date idea's title).
+  - New illustration: `public/art/illustrations/calendar.png`.
+  - Fix in passing: a long title in a list (`.movie-list`, also used by Food and Dates) could widen the page past a phone screen; the list column now shrinks and the title is cut with an ellipsis.
+  - Verified in demo mode at 1280 px, 375 px and 344 px: month grid and agenda side by side and stacked, month navigation and Today, Upcoming, filters and the tasks toggle, add / edit / delete, a multi-day event, repeats, the detail panel and sheet, "Plan it" and "We did it", the Home and Plans cards. No horizontal overflow on any page; no console errors after a clean reload. The export button wasn't clicked (it downloads a file).
 - **Tasks** (2026-12-05): Plans → Tasks is live, with **Open** and **Done** tabs. The design was agreed with the owner before building.
   - A task has a title, notes, an optional due date, who it's for (either of us, me, partner) and an optional repeat (every N days/weeks/months/years). Ticking a one-off moves it to Done (Reopen brings it back); ticking a repeat moves it to its next date after today, skipping missed ones, and keeps the day of the month (31 Jan → 28 Feb → 31 Mar). Every tick can be undone from the toast; a repeat's latest tick also from its detail.
   - Open is grouped Overdue / Today / Next 7 days / Later / No due date; Done by month. Filters: for whom, repeating, added by (Done: done by). Sorts: due date, recently added, title.
@@ -103,5 +117,6 @@ _Last updated: 2026-12-05_
 ## Known gaps / ideas
 - First-load JS is 161 kB gzipped (React + router about 75 kB, supabase-js about 60 kB). To go lower: load the Supabase backend with a dynamic import behind the `Backend` interface.
 - `npm audit` reports moderate advisories in `glob`/`minimatch`, pulled in by dev tooling only; not in the shipped app.
-- Open spec decisions (SPEC §11): manual movie-entry fallback, notifications (Tasks reminders depend on this), final branding.
+- Open spec decisions (SPEC §11): manual movie-entry fallback, notifications (Tasks and Calendar reminders depend on this), final branding.
 - Tasks: ticking and undoing (the `complete_task` / `undo_task_completion` RPCs) haven't been tried signed in on the hosted project yet.
+- Calendar: Google/Apple integration deferred (see Latest changes → Calendar for the planned approach). No reminders for events until notifications are settled.

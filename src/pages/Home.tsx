@@ -1,6 +1,6 @@
 import { lazy, Suspense, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowRight, Bookmark, CheckSquare, Dices, Eye, Film, Heart as HeartIcon, Search, Star, Tv, UtensilsCrossed } from 'lucide-react'
+import { ArrowRight, Bookmark, CalendarDays, CheckSquare, Dices, Eye, Film, Heart as HeartIcon, Search, Star, Tv, UtensilsCrossed } from 'lucide-react'
 import type { Movie } from '../lib/types'
 import { useCollection } from '../state/Collection'
 import { useFood } from '../state/Food'
@@ -18,6 +18,7 @@ import { compareWatchedDesc, formatDate } from '../lib/format'
 
 // The "To do" card loads after the first screen, so tasks add almost nothing to the first download.
 const ToDoCard = lazy(() => import('../components/ToDoCard').then((m) => ({ default: m.ToDoCard })))
+const ComingUpCard = lazy(() => import('../components/ComingUpCard').then((m) => ({ default: m.ComingUpCard })))
 
 function greeting() {
   const h = new Date().getHours()
@@ -140,6 +141,7 @@ export function Home() {
 
       <div className="home-grid">
         <Suspense fallback={null}>
+          <ComingUpCard />
           <ToDoCard />
         </Suspense>
 
@@ -260,6 +262,15 @@ export function Home() {
               </span>
               <span>
                 <strong>Date ideas</strong>
+                <small>Ready</small>
+              </span>
+            </Link>
+            <Link to="/plans/calendar" className="module-tile live">
+              <span className="module-icon" style={{ background: 'var(--sky-soft)' }}>
+                <CalendarDays size={20} aria-hidden />
+              </span>
+              <span>
+                <strong>Calendar</strong>
                 <small>Ready</small>
               </span>
             </Link>

@@ -1,9 +1,9 @@
-import type { Collection, DateData, DateIdea, DateRating, FoodData, FoodPlace, FoodRating, Membership, Movie, MovieMeta, Rating, SessionUser, Task, TaskData, WatchedRecord, WatchlistEntry } from '../lib/types'
+import type { CalendarData, CalendarEvent, CalendarEventInput, Collection, DateData, DateIdea, DateRating, FoodData, FoodPlace, FoodRating, Membership, Movie, MovieMeta, Rating, SessionUser, Task, TaskData, WatchedRecord, WatchlistEntry } from '../lib/types'
 import type { Backend } from './backend'
 import { DEMO_CATALOGUE, DEMO_SERIES } from './demoCatalogue'
 import { withKind } from '../lib/media'
 import { todayISO } from '../lib/format'
-import { addDaysISO, nextDue } from '../lib/tasks'
+import { addDaysISO, addMonthsISO, nextDue } from '../lib/tasks'
 
 /**
  * Local demo backend: everything lives in this browser's localStorage.
@@ -304,6 +304,72 @@ function saveTasksDb(db: TaskData) {
   localStorage.setItem(TASKS_KEY, JSON.stringify(db))
 }
 
+/* ---- Calendar ---- */
+
+const CALENDAR_KEY = 'our-space-demo-calendar-v1'
+
+function seedCalendar(): CalendarData {
+  const [a, s] = DEMO_USERS.map((u) => u.id)
+  const today = todayISO()
+  const day = (n: number) => addDaysISO(today, n)
+  const ideaId = (title: string) => loadDatesDb().ideas.find((i) => i.title === title)?.id ?? null
+  const ev = (p: Partial<CalendarEvent> & Pick<CalendarEvent, 'title' | 'startsOn'>, by: string): CalendarEvent => ({
+    id: uuid(),
+    notes: null,
+    location: null,
+    endsOn: null,
+    startTime: null,
+    endTime: null,
+    category: 'us',
+    forUser: null,
+    repeatUnit: null,
+    repeatEvery: 1,
+    repeatUntil: null,
+    dateIdeaId: null,
+    addedBy: by,
+    createdAt: daysAgo(10),
+    ...p,
+  })
+  return {
+    events: [
+      ev({ title: 'Dinner at Mia & Tom’s', startsOn: day(2), startTime: '19:00', endTime: '22:30', category: 'family', location: '12 Orchard Lane', notes: 'Bring dessert.' }, s),
+      ev({ title: 'Dentist', startsOn: day(5), startTime: '09:30', forUser: a }, a),
+      ev({ title: 'Quarterly review', startsOn: day(1), startTime: '14:00', endTime: '15:30', category: 'work', forUser: s }, s),
+      ev({ title: 'Lake weekend', startsOn: day(12), endsOn: day(14), category: 'travel', location: 'Lakeside Cabins', notes: 'Check-in from 3pm.' }, a),
+      ev({ title: 'Sam’s birthday', startsOn: addMonthsISO(day(20), -12 * 30), repeatUnit: 'year', category: 'birthday', forUser: s }, a),
+      ev({ title: 'Pottery class', startsOn: day(9), startTime: '18:30', endTime: '20:30', dateIdeaId: ideaId('Pottery class for two') }, a),
+      ev({ title: 'Tapas and the jazz bar after', startsOn: day(-2), startTime: '19:30', dateIdeaId: ideaId('Tapas and the jazz bar after') }, s),
+      ev({ title: 'Book club', startsOn: day(-10), startTime: '19:00', repeatUnit: 'week', repeatEvery: 2, category: 'family', forUser: a }, a),
+    ],
+  }
+}
+
+function loadCalendarDb(): CalendarData {
+  try {
+    const raw = localStorage.getItem(CALENDAR_KEY)
+    if (raw) return JSON.parse(raw) as CalendarData
+  } catch {
+    /* fall through to a fresh seed */
+  }
+  const db = seedCalendar()
+  saveCalendarDb(db)
+  return db
+}
+
+function saveCalendarDb(db: CalendarData) {
+  localStorage.setItem(CALENDAR_KEY, JSON.stringify(db))
+}
+
+/** The same clean-up the Supabase backend does on the way in. */
+function cleanEvent(input: CalendarEventInput): CalendarEventInput {
+  return {
+    ...input,
+    endsOn: input.endsOn && input.endsOn !== input.startsOn ? input.endsOn : null,
+    endTime: input.startTime ? input.endTime : null,
+    repeatUntil: input.repeatUnit ? input.repeatUntil : null,
+  }
+}
+
 const authListeners = new Set<(u: SessionUser | null) => void>()
 
 function currentUser(): SessionUser | null {
@@ -551,6 +617,10 @@ export function createDemoBackend(): Backend {
       db.completions = db.completions.filter((c) => c.ideaId !== ideaId)
       db.ratings = db.ratings.filter((r) => r.ideaId !== ideaId)
       saveDatesDb(db)
+      // Like the database: events that planned this idea keep their place, without the link.
+      const cal = loadCalendarDb()
+      for (const e of cal.events) if (e.dateIdeaId === ideaId) e.dateIdeaId = null
+      saveCalendarDb(cal)
     },
 
     async logDate(_hid, ideaId, doneOn) {
@@ -683,6 +753,43 @@ export function createDemoBackend(): Backend {
       return () => window.removeEventListener('storage', onStorage)
     },
 
+    async loadCalendar() {
+      await wait()
+      return loadCalendarDb()
+    },
+
+    async addEvent(_hid, input) {
+      await wait()
+      const db = loadCalendarDb()
+      const e: CalendarEvent = { ...cleanEvent(input), id: uuid(), addedBy: me(), createdAt: new Date().toISOString() }
+      db.events.push(e)
+      saveCalendarDb(db)
+      return e.id
+    },
+
+    async updateEvent(eventId, input) {
+      await wait()
+      const db = loadCalendarDb()
+      const e = db.events.find((x) => x.id === eventId)
+      if (e) Object.assign(e, cleanEvent(input))
+      saveCalendarDb(db)
+    },
+
+    async deleteEvent(eventId) {
+      await wait()
+      const db = loadCalendarDb()
+      db.events = db.events.filter((e) => e.id !== eventId)
+      saveCalendarDb(db)
+    },
+
+    subscribeCalendar(_hid, onChange) {
+      const onStorage = (e: StorageEvent) => {
+        if (e.key === CALENDAR_KEY) onChange()
+      }
+      window.addEventListener('storage', onStorage)
+      return () => window.removeEventListener('storage', onStorage)
+    },
+
     // Demo photos are stored inline as data URLs; the "path" is the image itself.
     async uploadPhoto(_bucket, _hid, photo) {
       await wait()
@@ -722,4 +829,5 @@ export function resetDemo() {
   localStorage.removeItem(FOOD_KEY)
   localStorage.removeItem(DATES_KEY)
   localStorage.removeItem(TASKS_KEY)
+  localStorage.removeItem(CALENDAR_KEY)
 }

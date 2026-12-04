@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { ArrowLeft, CalendarCheck, Clock, ExternalLink, Heart, Pencil, RotateCcw, Trash2, UtensilsCrossed, X } from 'lucide-react'
+import { ArrowLeft, CalendarCheck, CalendarPlus, Clock, ExternalLink, Heart, Pencil, RotateCcw, Trash2, UtensilsCrossed, X } from 'lucide-react'
 import type { DateCompletion, DateIdea } from '../lib/types'
 import { formatDate, todayISO, watchedLabel } from '../lib/format'
 import { hostOf, ideaMeta } from '../lib/dates'
@@ -13,6 +13,9 @@ import { JarArt } from './Illustrations'
 import { EditIdeaDialog } from './IdeaForm'
 import { PhotoRatingCard } from './PhotoRatingCard'
 import { useWhen, WhenPicker } from './WhenPicker'
+import { EventDialog } from './EventForm'
+import { useCalendar } from '../state/Calendar'
+import { dateRangeLabel, nextOccurrence, timeLabel } from '../lib/calendar'
 
 /** Date idea detail: a side panel on wide screens, a full-screen sheet on narrow ones (CSS). */
 export function DateDetail({ ideaId, onClose }: { ideaId: string; onClose(): void }) {
@@ -66,7 +69,20 @@ function IdeaBody({ idea, onGone }: { idea: DateIdea; onGone(): void }) {
   const [doneOpen, setDoneOpen] = useState(false)
   const [editOpen, setEditOpen] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [planOpen, setPlanOpen] = useState(false)
   const adder = memberById(idea.addedBy)
+  const cal = useCalendar()
+  const today = todayISO()
+  // Planned in the calendar: the next time it's on, and a past one-off plan with no "we did this" since.
+  const plans = cal.eventsForIdea(idea.id)
+  const upcoming = plans
+    .map((e) => nextOccurrence(e, today))
+    .filter((o) => o !== null)
+    .sort((a, b) => a.start.localeCompare(b.start))[0]
+  const lastDone = done.map((c) => c.doneOn).filter((d): d is string => !!d).sort().pop() ?? null
+  const unconfirmed = plans
+    .filter((e) => !e.repeatUnit && e.startsOn <= today && (!lastDone || lastDone < e.startsOn))
+    .sort((a, b) => b.startsOn.localeCompare(a.startsOn))[0]
 
   // Keep the list behind the detail on the idea's own tab: the first "we did this" moves it to Done.
   const { pathname } = useLocation()
@@ -131,10 +147,35 @@ function IdeaBody({ idea, onGone }: { idea: DateIdea; onGone(): void }) {
             <UtensilsCrossed size={18} aria-hidden /> {place.name}
           </Link>
         )}
+        <button className="btn" disabled={!cal.online} onClick={() => setPlanOpen(true)}>
+          <CalendarPlus size={18} aria-hidden /> Plan it
+        </button>
         <button className="btn ghost" disabled={!dates.online} onClick={() => setEditOpen(true)}>
           <Pencil size={18} aria-hidden /> Edit
         </button>
       </div>
+
+      {unconfirmed && (
+        <div className="idea-plan">
+          <p>
+            You planned this for <strong>{dateRangeLabel(unconfirmed.startsOn, unconfirmed.startsOn, today)}</strong>. Did you do it?
+          </p>
+          <button className="btn small primary" disabled={!dates.online} onClick={() => void dates.logDate(idea.id, unconfirmed.startsOn)}>
+            <CalendarCheck size={16} aria-hidden /> We did it
+          </button>
+        </div>
+      )}
+      {upcoming && (!unconfirmed || upcoming.start > today) && (
+        <div className="idea-plan">
+          <p>
+            Planned for <strong>{dateRangeLabel(upcoming.start, upcoming.end, today)}</strong>
+            {upcoming.event.startTime ? `, ${timeLabel(upcoming)}` : ''}.
+          </p>
+          <Link className="btn small" to={`/plans/calendar?day=${upcoming.start}&month=${upcoming.start.slice(0, 7)}&e=${encodeURIComponent(upcoming.event.id)}`}>
+            Open in calendar
+          </Link>
+        </div>
+      )}
 
       {idea.notes && <p className="overview place-notes">{idea.notes}</p>}
 
@@ -169,6 +210,11 @@ function IdeaBody({ idea, onGone }: { idea: DateIdea; onGone(): void }) {
 
       <DoneDialog open={doneOpen} onClose={() => setDoneOpen(false)} idea={idea} />
       <EditIdeaDialog open={editOpen} onClose={() => setEditOpen(false)} idea={idea} />
+      <EventDialog
+        open={planOpen}
+        onClose={() => setPlanOpen(false)}
+        initial={{ title: idea.title, dateIdeaId: idea.id, startsOn: today, location: place ? [place.name, place.area].filter(Boolean).join(', ') : null }}
+      />
       <ConfirmDialog
         open={confirmDelete}
         onClose={() => setConfirmDelete(false)}

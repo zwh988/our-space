@@ -305,6 +305,8 @@
   padding: 0;
   margin: 0;
   display: grid;
+  /* minmax(0, …): a long title must shorten (ellipsis), not widen the column past the screen. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
 }
 @media (min-width: 1100px) {

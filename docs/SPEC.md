@@ -13,6 +13,7 @@ Revision history
 - v1.3 (2026-12-04) — Food places module (Google Maps search and live details; review photos).
 - v1.4 (2026-12-04) — Date ideas module (idea jar, done dates with ratings and photos, optional link to a food place).
 - v1.5 (2026-12-05) — Tasks module under Plans (shared to-dos and household reminders, optional due date, for either of us or one person, repeats).
+- v1.6 (2026-12-05) — Calendar module under Plans (shared events with categories, repeats and multi-day spans; tasks' due dates and planned date ideas shown on it). Google/Apple calendar integration deferred to a later improvement.
 
 ---
 
@@ -70,7 +71,7 @@ Works like Movies, with no episode tracking (decided 2026-12-04: only whether yo
 ### Date ideas (added 2026-12-04)
 
 - **The jar:** ideas either of you adds, each with a title and optional category (suggestions: Outdoors, At home, Food & drink, Culture, Adventure, Cosy, or your own), cost (Free, $, $$, $$$), time needed (an hour or two, an evening, a whole day, a weekend), a web link, notes, and optionally one of your Food places.
-- **In the jar / Done:** an idea stays in the jar until you mark it done. Like visits, repeats are allowed and the date is optional. You can mark an idea as already done when adding it. There's no scheduling for a specific day (that belongs to the future Calendar).
+- **In the jar / Done:** an idea stays in the jar until you mark it done. Like visits, repeats are allowed and the date is optional. You can mark an idea as already done when adding it. To schedule one for a specific day, "Plan it" adds a Calendar event linked to the idea; once that day has passed, the idea offers "We did it" for the planned date.
 - **Ratings:** once done, one S–D tier, optional review and up to 4 of your own photos per person.
 - **Lists:** jar filters by category, cost, time and who added it; Done filters by category and "needs my rating"; sorts by added date, title, cost, time, last done or either person's tier. A "Pick from the jar" picker, also on Home as "Date night?".
 - No starter ideas are preloaded.
@@ -84,13 +85,22 @@ Works like Movies, with no episode tracking (decided 2026-12-04: only whether yo
 - **Home:** a "To do" card with my and either-of-us tasks that are overdue or due in the next 7 days, tickable from there.
 - **Not included (decided 2026-12-05):** reminders and notifications (§11), times of day, subtasks/checklists, lists or categories, priority, attachments, private tasks, calendar sync.
 
+### Calendar (added 2026-12-05)
+
+- **An event** has a title, a date (or a start and end date, "over several days"), all day or a start time with an optional end time, a category, who it's for (both of us, the default, me, or my partner), an optional place and notes. Times are wall-clock times with no time zone. Both of you can add, edit and delete any event.
+- **Categories** (fixed, each with a colour): Us, Family & friends, Work, Travel, Birthdays.
+- **Repeats** (optional): every N weeks, months or years, with an optional end date. Monthly and yearly repeats keep the start day (clamped to the month's end). An edit applies to every occurrence; there are no one-off exceptions.
+- **Views:** Month (a grid starting on Monday, with the chosen day's agenda beside it when there's room, below it otherwise) and Upcoming (the next 60 days, by day). Filters: who it's for, category, and a toggle to show tasks' due dates (on by default; open tasks can be ticked from the calendar).
+- **Date ideas:** "Plan it" from an idea creates an event linked to it. Once a planned day has passed, the idea asks "Did you do it?" and "We did it" marks it done on that date.
+- **Home:** a "Coming up" card with the next 7 days' events.
+- **Not included (decided 2026-12-05):** reminders and notifications (§11), time zones, per-occurrence edits, invitations, private events. **Google/Apple calendar integration is a later improvement:** first a read-only subscription (ICS) feed that Google and Apple calendars can subscribe to; possibly importing an external calendar from a pasted secret ICS link after that; no OAuth or two-way sync.
+
 ### Future modules: placeholders only
 
 Visible in navigation / module overview with a consistent "planned" treatment and a short description; no half-built database tables.
 
 | Module | Intended functionality |
 |---|---|
-| Calendar | Shared events and reminders |
 | Expenses | Spending, payer, splitting, balances |
 | Budgets | Monthly and renovation budgets |
 | Memories | Photos, milestones, shared experiences |
@@ -109,7 +119,7 @@ Conventional app navigation (no virtual-house navigation):
 1. **Home** — overview, recent movies, shortcuts, upcoming features.
 2. **Watch** — a Movies / Series switch, then Discover · Watchlist · Watched (Finished for series).
 3. **Explore** — Food places and Date ideas (live); future memories.
-4. **Plans** — Tasks (live); future calendar.
+4. **Plans** — Tasks and Calendar (live).
 5. **Household** — future expenses, budgets, household management.
 
 The home screen must be useful before future modules exist.
@@ -160,22 +170,24 @@ Date ideas: Date ideas · Date completions (one per time, date optional) · Date
 
 Tasks: Tasks (title, notes, optional due date, who it's for or null for either of us, optional repeat, done time and person for one-offs) · Task completions (one per tick, with the due date it fulfilled).
 
+Calendar: Calendar events (one row per event, repeats expanded when shown; dates and wall-clock times, category, who it's for, optional repeat and end date, optional link to a date idea).
+
 ## 9. Milestones
 
 1. **Foundation** — project, Supabase, auth, household membership and access rules, responsive navigation and visual foundations.
 2. **Movies** — TMDB search, details, watchlist, watched history, ratings and reviews, filters and sorting, random picker.
 3. **Polish** — empty/loading/error states, responsive refinement, two-account sync testing, device testing (Fold7, iPad, desktop), PWA install.
 4. **Series** — done (2026-12-04).
-4b. **Food places** — built (2026-12-04). Date ideas — built (2026-12-04). Tasks — built (2026-12-05).
+4b. **Food places** — built (2026-12-04). Date ideas — built (2026-12-04). Tasks — built (2026-12-05). Calendar — built (2026-12-05).
 5. **Expansion** — further modules, wall-display mode, customisation, notifications/integrations.
 
 ## 10. Out of scope for release 1
 
-Series tracking, restaurant database, calendar integration, expenses/budgets, renovation planning, memories/photos, tablet kiosk configuration, achievements/progression, social features — and (per §14) self-hosting and any managed↔self-hosted synchronisation.
+Series tracking, restaurant database, calendar integration (Google/Apple: still deferred; a subscription feed is the planned first step), expenses/budgets, renovation planning, memories/photos, tablet kiosk configuration, achievements/progression, social features — and (per §14) self-hosting and any managed↔self-hosted synchronisation.
 
 ## 11. Open decisions
 
-Final name and branding · exact palette and typography (currently a neutral warm-grey palette; colourful accents may return later) · detailed filters/sorting · multiple watched dates (supported, date optional) · review media (movies: text only; food places: text + up to 4 photos) · notifications (Tasks has no reminders until this is settled) · TMDB attribution placement · manual movie-entry fallback (schema leaves room for it).
+Final name and branding · exact palette and typography (currently a neutral warm-grey palette; colourful accents may return later) · detailed filters/sorting · multiple watched dates (supported, date optional) · review media (movies: text only; food places: text + up to 4 photos) · notifications (Tasks and Calendar have no reminders until this is settled) · TMDB attribution placement · manual movie-entry fallback (schema leaves room for it).
 
 ## 12. Release-1 success criteria
 

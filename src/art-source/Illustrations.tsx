@@ -216,3 +216,30 @@ export function ChecklistArt({ label = 'A clipboard checklist' }: { label?: stri
     </Frame>
   )
 }
+
+/** Calendar: a desk calendar page with one date circled by a heart. */
+export function CalendarArt({ label = 'A calendar page' }: { label?: string }) {
+  const cells = []
+  for (let r = 0; r < 4; r++)
+    for (let c = 0; c < 5; c++) cells.push(<rect key={`${r}-${c}`} x={53 + c * 11} y={50 + r * 12} width={7} height={7} rx={1.5} fill="#2a2a2e" opacity={r === 2 && c === 3 ? 0 : 0.18} />)
+  return (
+    <Frame label={label}>
+      {/* back page */}
+      <rect x="48" y="22" width="68" height="82" rx="8" fill="#ebe9e4" {...S} transform="rotate(5 82 63)" />
+      {/* page */}
+      <rect x="44" y="20" width="68" height="84" rx="8" fill="#fff" {...S} />
+      {/* header band */}
+      <path d="M44 28 q0 -8 8 -8 h52 q8 0 8 8 v10 h-68z" fill="#c9908f" {...S} />
+      {/* rings */}
+      <rect x="58" y="12" width="6" height="16" rx="3" fill="#d6b874" {...S} strokeWidth={2.5} />
+      <rect x="92" y="12" width="6" height="16" rx="3" fill="#d6b874" {...S} strokeWidth={2.5} />
+      {cells}
+      {/* the circled day */}
+      <path d="M89.5 77 c-4 -7 -14 -5 -10.5 3 c1.5 3.5 7 7.5 10.5 10 c3.5 -2.5 9 -6.5 10.5 -10 c3.5 -8 -6.5 -10 -10.5 -3z" fill="#f2e8e6" stroke="#c9908f" strokeWidth={3} strokeLinejoin="round" />
+      <rect x="86" y="77" width="7" height="7" rx="1.5" fill="#c9908f" />
+      {spark(30, 40)}
+      {spark(134, 30, 5, '#86a897')}
+      {spark(130, 92, 4)}
+    </Frame>
+  )
+}

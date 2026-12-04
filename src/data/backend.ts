@@ -1,5 +1,5 @@
 import { DEMO_MODE } from '../lib/config'
-import type { Collection, DateData, DateIdeaInput, FoodData, FoodPlaceInput, Membership, MovieMeta, PhotoBucket, SessionUser, TaskData, TaskInput, Tier } from '../lib/types'
+import type { CalendarData, CalendarEventInput, Collection, DateData, DateIdeaInput, FoodData, FoodPlaceInput, Membership, MovieMeta, PhotoBucket, SessionUser, TaskData, TaskInput, Tier } from '../lib/types'
 import { createDemoBackend } from './demoBackend'
 import { createSupabaseBackend } from './supabaseBackend'
 
@@ -73,6 +73,13 @@ export interface Backend {
   /** Undoes a task's latest tick (reopens a one-off, or restores a repeat's due date). False if it isn't the latest. */
   undoTaskCompletion(completionId: string): Promise<boolean>
   subscribeTasks(householdId: string, onChange: () => void): () => void
+
+  loadCalendar(householdId: string): Promise<CalendarData>
+  /** Returns the new event's id. */
+  addEvent(householdId: string, input: CalendarEventInput): Promise<string>
+  updateEvent(eventId: string, input: CalendarEventInput): Promise<void>
+  deleteEvent(eventId: string): Promise<void>
+  subscribeCalendar(householdId: string, onChange: () => void): () => void
 
   /** Stores one (already compressed) photo of mine; returns its storage path. */
   uploadPhoto(bucket: PhotoBucket, householdId: string, photo: Blob): Promise<string>

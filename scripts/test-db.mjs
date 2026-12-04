@@ -348,8 +348,58 @@ ok('B deletes a task', r.rows.length === 1, r.error)
 r = await as(A, `select count(*)::int n from task_completions where task_id = $1`, [tWeek])
 ok('Its completions went with it', r.rows[0]?.n === 0)
 
+// --- calendar
+r = await as(A, `insert into date_ideas (household_id, title, added_by) values ($1, 'Cinema night', $2) returning id`, [hid, A])
+const ideaForEvent = r.rows[0]?.id
+r = await as(C, `insert into date_ideas (household_id, title, added_by) values ($1, 'Their idea', $2) returning id`, [hidC, C])
+const ideaC = r.rows[0]?.id
+r = await as(A, `insert into calendar_events (household_id, title, starts_on, start_time, end_time, date_idea_id, added_by) values ($1, 'Cinema', '2027-01-14', '19:30', '22:00', $2, $3) returning id`, [hid, ideaForEvent, A])
+ok('A adds a timed event linked to a date idea', !r.error, r.error)
+const evId = r.rows[0]?.id
+r = await as(B, `insert into calendar_events (household_id, title, starts_on, ends_on, category, added_by) values ($1, 'Lake trip', '2027-02-12', '2027-02-14', 'travel', $2)`, [hid, B])
+ok('B adds an all-day trip over three days', !r.error, r.error)
+r = await as(B, `insert into calendar_events (household_id, title, starts_on, repeat_unit, category, for_user, added_by) values ($1, 'Alex birthday', '1994-02-28', 'year', 'birthday', $2, $3)`, [hid, A, B])
+ok('B adds a yearly birthday for A', !r.error, r.error)
+r = await as(A, `insert into calendar_events (household_id, title, starts_on, for_user, added_by) values ($1, 'Stranger', '2027-01-01', $2, $3)`, [hid, C, A])
+ok('An event cannot be for someone outside the household', /not in this household/.test(r.error ?? ''), r.error)
+r = await as(A, `insert into calendar_events (household_id, title, starts_on, date_idea_id, added_by) values ($1, 'Sneaky', '2027-01-01', $2, $3)`, [hid, ideaC, A])
+ok("An event cannot link another household's date idea", /does not belong/.test(r.error ?? ''), r.error)
+r = await as(A, `insert into calendar_events (household_id, title, starts_on, ends_on, added_by) values ($1, 'Backwards', '2027-01-05', '2027-01-04', $2)`, [hid, A])
+ok('End date before start date is rejected', /ends_after_start/.test(r.error ?? ''), r.error)
+r = await as(A, `insert into calendar_events (household_id, title, starts_on, start_time, end_time, added_by) values ($1, 'Time travel', '2027-01-05', '20:00', '19:00', $2)`, [hid, A])
+ok('End time before start time on one day is rejected', /end_time_after_start/.test(r.error ?? ''), r.error)
+r = await as(A, `insert into calendar_events (household_id, title, starts_on, ends_on, start_time, end_time, added_by) values ($1, 'Overnight', '2027-01-05', '2027-01-06', '22:00', '02:00', $2)`, [hid, A])
+ok('An overnight event may end at an earlier clock time', !r.error, r.error)
+r = await as(A, `insert into calendar_events (household_id, title, starts_on, end_time, added_by) values ($1, 'No start', '2027-01-05', '10:00', $2)`, [hid, A])
+ok('An end time needs a start time', /end_time_needs_start/.test(r.error ?? ''), r.error)
+r = await as(A, `insert into calendar_events (household_id, title, starts_on, repeat_until, added_by) values ($1, 'Until what', '2027-01-05', '2027-06-01', $2)`, [hid, A])
+ok('repeat_until needs a repeat', /until_needs_repeat/.test(r.error ?? ''), r.error)
+r = await as(A, `insert into calendar_events (household_id, title, starts_on, repeat_unit, added_by) values ($1, 'Daily', '2027-01-05', 'day', $2)`, [hid, A])
+ok('Unknown repeat unit is rejected', !!r.error, r.error)
+r = await as(A, `insert into calendar_events (household_id, title, starts_on, category, added_by) values ($1, 'Odd', '2027-01-05', 'gym', $2)`, [hid, A])
+ok('Unknown category is rejected', !!r.error, r.error)
+r = await as(A, `insert into calendar_events (household_id, title, starts_on, added_by) values ($1, 'As B', '2027-01-05', $2)`, [hid, B])
+ok('A cannot add an event as B', !!r.error, r.error)
+r = await as(C, `select id from calendar_events`)
+ok("C sees none of A's events", r.rows.length === 0, r.error)
+r = await as(C, `update calendar_events set title = 'Hacked' where id = $1 returning id`, [evId])
+ok("C cannot change A's events", r.rows.length === 0, r.error)
+r = await as(B, `update calendar_events set title = 'Cinema + dinner' where id = $1 returning id`, [evId])
+ok("B edits A's event", r.rows.length === 1, r.error)
+await as(A, `delete from date_ideas where id = $1`, [ideaForEvent])
+r = await as(A, `select date_idea_id from calendar_events where id = $1`, [evId])
+ok('Deleting the date idea keeps the event and clears the link', r.rows.length === 1 && r.rows[0].date_idea_id === null, r.error)
+r = await as(B, `delete from calendar_events where id = $1 returning id`, [evId])
+ok('B deletes an event', r.rows.length === 1, r.error)
+
 // --- anonymous
 await db.exec(`reset role; select set_config('request.jwt.claim.sub', '', false); set role anon;`)
+try {
+  await db.query('select * from calendar_events')
+  ok('Anon cannot read calendar events', false)
+} catch (e) {
+  ok('Anon cannot read calendar events', true, e.message)
+}
 try {
   await db.query('select * from tasks')
   ok('Anon cannot read tasks', false)
@@ -389,7 +439,7 @@ try {
 await db.exec('reset role')
 
 r = await db.query(`select count(*)::int n from pg_publication_tables where pubname = 'supabase_realtime'`)
-ok('Realtime publication includes the 13 tables', r.rows[0].n === 13)
+ok('Realtime publication includes the 14 tables', r.rows[0].n === 14)
 
 console.log(`\n${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)

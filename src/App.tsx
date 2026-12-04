@@ -5,6 +5,7 @@ import { CollectionProvider } from './state/Collection'
 import { FoodProvider } from './state/Food'
 import { DatesProvider } from './state/Dates'
 import { TasksProvider } from './state/Tasks'
+import { CalendarProvider } from './state/Calendar'
 import { ToastProvider } from './state/Toasts'
 import { AppShell } from './components/AppShell'
 import { Loading } from './components/Illustrations'
@@ -25,6 +26,7 @@ const DatesLayout = lazy(() => import('./pages/Dates').then((m) => ({ default: m
 const DateList = lazy(() => import('./pages/Dates').then((m) => ({ default: m.DateList })))
 const TasksLayout = lazy(() => import('./pages/Tasks').then((m) => ({ default: m.TasksLayout })))
 const TaskList = lazy(() => import('./pages/Tasks').then((m) => ({ default: m.TaskList })))
+const CalendarPage = lazy(() => import('./pages/Calendar').then((m) => ({ default: m.CalendarPage })))
 const Settings = lazy(() => import('./pages/Settings').then((m) => ({ default: m.Settings })))
 
 function Gate() {
@@ -44,6 +46,7 @@ function Gate() {
       <FoodProvider>
         <DatesProvider>
         <TasksProvider>
+        <CalendarProvider>
         <Routes>
           <Route element={<AppShell />}>
             <Route index element={<Home />} />
@@ -67,6 +70,7 @@ function Gate() {
               <Route path="done" element={<DateList key="done" tab="done" />} />
             </Route>
             <Route path="plans" element={<SectionPage section="plans" />} />
+            <Route path="plans/calendar" element={<CalendarPage />} />
             <Route path="plans/tasks" element={<TasksLayout />}>
               <Route index element={<Navigate to="open" replace />} />
               <Route path="open" element={<TaskList key="open" tab="open" />} />
@@ -77,6 +81,7 @@ function Gate() {
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
         </Routes>
+        </CalendarProvider>
         </TasksProvider>
         </DatesProvider>
       </FoodProvider>

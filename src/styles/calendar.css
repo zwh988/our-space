@@ -1,0 +1,266 @@
+/* Plans → Calendar. The month grid and the day's agenda sit side by side when the list pane is wide enough
+   (a container query, so it also reacts to the detail panel opening), and stack otherwise. */
+
+.cal-page {
+  container-type: inline-size;
+}
+button.subnav-item {
+  border: 0;
+  background: none;
+  font-family: inherit;
+  cursor: pointer;
+}
+button.subnav-item.active {
+  background: var(--ink);
+}
+
+.cal-month {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap, 16px);
+  align-items: start;
+}
+@container (min-width: 760px) {
+  .cal-month {
+    grid-template-columns: minmax(0, 1.7fr) minmax(240px, 1fr);
+  }
+}
+
+.cal-grid-wrap {
+  border: 2px solid var(--ink);
+  border-radius: var(--r-lg);
+  background: #fff;
+  padding: 8px;
+  min-width: 0;
+}
+.cal-month-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+.cal-month-bar h2 {
+  font-size: 1.1rem;
+  margin: 0 4px;
+  flex: 0 1 9.5em; /* a fixed width so the arrows don't jump between months, but it may shrink on narrow phones */
+  min-width: 0;
+  text-align: center;
+}
+
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 3px;
+}
+.cal-weekday {
+  text-align: center;
+  font-size: 0.75rem;
+  font-weight: 800;
+  color: var(--ink-2);
+  padding: 2px 0 4px;
+}
+.cal-day {
+  min-width: 0;
+  min-height: 48px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  padding: 4px 3px;
+  border: 1.5px solid transparent;
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.cal-day.other-month {
+  background: none;
+  color: var(--ink-2);
+  opacity: 0.55;
+}
+.cal-day-num {
+  font-weight: 800;
+  font-size: 0.85rem;
+  line-height: 1.4;
+  align-self: center;
+  min-width: 1.7em;
+  text-align: center;
+  border-radius: 999px;
+}
+.cal-day.is-today .cal-day-num {
+  background: var(--ink);
+  color: #fff;
+}
+.cal-day.is-selected {
+  border-color: var(--ink);
+  background: var(--sun-soft);
+  opacity: 1;
+}
+@media (hover: hover) {
+  .cal-day:hover {
+    border-color: var(--line-strong);
+  }
+  .cal-day.is-selected:hover {
+    border-color: var(--ink);
+  }
+}
+
+/* Narrow: coloured dots in a row. Wide: small title chips. */
+.cal-day-items {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+}
+.cal-chip {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--cat, var(--ink-2));
+}
+.cal-chip-task {
+  background: none;
+  border: 1.5px solid var(--ink-2);
+  border-radius: 2px;
+}
+.cal-chip-text {
+  display: none;
+}
+.cal-more {
+  font-size: 0.65rem;
+  font-weight: 800;
+  color: var(--ink-2);
+  line-height: 7px;
+}
+@container (min-width: 560px) {
+  .cal-day {
+    min-height: 84px;
+  }
+  .cal-day-num {
+    align-self: flex-start;
+  }
+  .cal-day-items {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+  }
+  .cal-chip {
+    width: auto;
+    height: auto;
+    border-radius: 5px;
+    padding: 1px 5px;
+    background: color-mix(in srgb, var(--cat, var(--ink-2)) 35%, #fff);
+    border-left: 3px solid var(--cat, var(--ink-2));
+  }
+  .cal-chip-task {
+    border: 1.5px dashed var(--ink-2);
+    background: none;
+  }
+  .cal-chip-text {
+    display: block;
+    font-size: 0.72rem;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .cal-more {
+    line-height: 1.2;
+    padding-left: 4px;
+  }
+}
+
+/* Agenda */
+.cal-agenda {
+  min-width: 0;
+}
+.cal-agenda-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.cal-agenda-head h2 {
+  font-size: 1.1rem;
+  margin: 0;
+}
+.cal-item {
+  border-left-width: 8px;
+  border-left-color: var(--cat, var(--ink));
+}
+.cal-item .task-open {
+  padding-left: 12px;
+}
+.cal-task {
+  border-style: dashed;
+}
+a.task-open {
+  text-decoration: none;
+}
+
+.cal-upcoming-day {
+  margin-bottom: 14px;
+}
+
+/* Category dots (form chips, detail) */
+.cat-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1.5px solid var(--ink);
+  vertical-align: -1px;
+}
+.cat-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.event-when {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 8px 12px;
+}
+.check-pair {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+}
+
+/* Date idea: the plan line */
+.idea-plan {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border: 2px dashed var(--line-strong);
+  border-radius: var(--r-md);
+  background: #fff;
+}
+.idea-plan p {
+  margin: 0;
+  flex: 1 1 200px;
+}
+
+/* Home: Coming up */
+.coming-up .mini-row {
+  color: var(--ink);
+  text-decoration: none;
+}
+.coming-up .mini-row .cat-dot {
+  flex: none;
+}
+.coming-up .mini-row span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 700;
+}

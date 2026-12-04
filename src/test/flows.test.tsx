@@ -6,7 +6,7 @@ import App from '../App'
 import { DEMO_MODE } from '../lib/config'
 import { backend } from '../data/backend'
 import { addDaysISO, dueLabel } from '../lib/tasks'
-import { todayISO } from '../lib/format'
+import { formatDate, todayISO } from '../lib/format'
 
 const SLOW = { timeout: 3000 }
 
@@ -118,5 +118,54 @@ describe('demo flows', () => {
     expect(card.getByRole('button', { name: /put the bins out/i })).toBeInTheDocument()
     // Sam's overdue library books aren't Alex's to do.
     expect(card.queryByRole('button', { name: /library books/i })).not.toBeInTheDocument()
+  })
+
+  it('adds a timed event for today, shows it in the day, and deletes it', async () => {
+    const user = await openAs('#/plans/calendar')
+    await user.click(await screen.findByRole('button', { name: /add an event/i }, SLOW))
+    const add = await dialog(/^add an event$/i)
+    await user.type(add.getByLabelText('Event'), 'Pub quiz')
+    await user.click(add.getByLabelText('All day')) // untick: it has a time
+    await user.type(add.getByLabelText('From'), '20:00')
+    await user.click(add.getByRole('radio', { name: /family & friends/i }))
+    await user.click(add.getByRole('button', { name: 'Add event' }))
+
+    // The detail opens, and today's agenda lists it with its time.
+    const detail = within(await screen.findByRole('complementary', { name: 'Event details' }, SLOW))
+    expect(await detail.findByRole('heading', { name: 'Pub quiz' }, SLOW)).toBeInTheDocument()
+    const agenda = within(screen.getByRole('region', { name: 'Today' }))
+    expect(await agenda.findByRole('button', { name: /pub quiz.*20:00/i }, SLOW)).toBeInTheDocument()
+
+    await user.click(detail.getByRole('button', { name: /delete this event/i }))
+    const confirm = await dialog(/^delete this event\?$/i)
+    await user.click(confirm.getByRole('button', { name: 'Delete' }))
+    await waitFor(() => expect(agenda.queryByRole('button', { name: /pub quiz/i })).not.toBeInTheDocument(), SLOW)
+  })
+
+  it('plans a date idea and confirms a past plan', async () => {
+    const user = await openAs('#/explore/dates/jar')
+    // "Stargazing" isn't planned yet: plan it for today.
+    await user.click(await screen.findByRole('button', { name: /stargazing drive/i }, SLOW))
+    let detail = within(await screen.findByRole('complementary', { name: 'Date idea details' }, SLOW))
+    await user.click(await detail.findByRole('button', { name: 'Plan it' }, SLOW))
+    const plan = await dialog(/^add an event$/i)
+    expect(plan.getByLabelText('Event')).toHaveValue('Stargazing drive out of town')
+    await user.click(plan.getByRole('button', { name: 'Add event' }))
+    // Planned for today, which also counts as "did you do it?".
+    expect(await detail.findByText(/did you do it\?/i, {}, SLOW)).toBeInTheDocument()
+
+    // The sample tapas date was planned two days ago and not marked done: confirm it.
+    await user.click(screen.getByRole('button', { name: /tapas and the jazz bar/i }))
+    detail = within(await screen.findByRole('complementary', { name: 'Date idea details' }, SLOW))
+    await user.click(await detail.findByRole('button', { name: 'We did it' }, SLOW))
+    // It moved to Done, with the planned date as the date you did it.
+    await waitFor(() => expect(window.location.hash).toMatch(/^#\/explore\/dates\/done/), SLOW)
+    expect(await detail.findByText(formatDate(addDaysISO(todayISO(), -2)), {}, SLOW)).toBeInTheDocument()
+  })
+
+  it('shows what is coming up on Home', async () => {
+    await openAs('#/')
+    const card = within((await screen.findByRole('heading', { name: 'Coming up' }, SLOW)).closest('section')!)
+    expect(card.getByRole('link', { name: /dinner at mia & tom/i })).toBeInTheDocument()
   })
 })

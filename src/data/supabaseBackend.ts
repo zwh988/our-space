@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { SUPABASE_ANON_KEY } from '../lib/config'
 import { getSupabase } from '../lib/supabase'
 import { loginToEmail } from '../lib/login'
-import type { Collection, DateCompletion, DateData, DateIdea, DateIdeaInput, DateRating, FoodData, FoodPlace, FoodPlaceInput, FoodRating, FoodVisit, Membership, Movie, MovieMeta, Rating, SessionUser, Task, TaskCompletion, TaskData, TaskInput, WatchedRecord, WatchlistEntry } from '../lib/types'
+import type { CalendarEvent, CalendarEventInput, Collection, DateCompletion, DateData, DateIdea, DateIdeaInput, DateRating, FoodData, FoodPlace, FoodPlaceInput, FoodRating, FoodVisit, Membership, Movie, MovieMeta, Rating, SessionUser, Task, TaskCompletion, TaskData, TaskInput, WatchedRecord, WatchlistEntry } from '../lib/types'
 import type { Backend } from './backend'
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- database rows are mapped by hand into the typed domain objects below */
@@ -88,6 +88,27 @@ function taskToRow(t: TaskInput) {
     repeat_every: t.repeatEvery,
   }
 }
+
+function eventToRow(e: CalendarEventInput) {
+  return {
+    title: e.title,
+    notes: e.notes || null,
+    location: e.location || null,
+    starts_on: e.startsOn,
+    ends_on: e.endsOn && e.endsOn !== e.startsOn ? e.endsOn : null,
+    start_time: e.startTime || null,
+    end_time: e.startTime ? e.endTime || null : null,
+    category: e.category,
+    for_user: e.forUser || null,
+    repeat_unit: e.repeatUnit,
+    repeat_every: e.repeatEvery,
+    repeat_until: e.repeatUnit ? e.repeatUntil || null : null,
+    date_idea_id: e.dateIdeaId || null,
+  }
+}
+
+// Postgres returns times as HH:MM:SS; the app uses HH:MM.
+const hhmm = (t: string | null) => (t ? t.slice(0, 5) : null)
 
 // Signed URLs for private photos, reused until shortly before they expire.
 const signed = new Map<string, { url: string; until: number }>()
@@ -520,6 +541,59 @@ export function createSupabaseBackend(): Backend {
         channel.on('postgres_changes', { event: '*', schema: 'public', table, filter }, () => onChange())
         channel.on('postgres_changes', { event: 'DELETE', schema: 'public', table }, () => onChange())
       }
+      channel.subscribe()
+      return () => {
+        void sb().removeChannel(channel)
+      }
+    },
+
+    async loadCalendar(householdId) {
+      const rows = check(await sb().from('calendar_events').select('*').eq('household_id', householdId)) as any[]
+      return {
+        events: rows.map(
+          (r): CalendarEvent => ({
+            id: r.id,
+            title: r.title,
+            notes: r.notes,
+            location: r.location,
+            startsOn: r.starts_on,
+            endsOn: r.ends_on,
+            startTime: hhmm(r.start_time),
+            endTime: hhmm(r.end_time),
+            category: r.category,
+            forUser: r.for_user,
+            repeatUnit: r.repeat_unit,
+            repeatEvery: r.repeat_every,
+            repeatUntil: r.repeat_until,
+            dateIdeaId: r.date_idea_id,
+            addedBy: r.added_by,
+            createdAt: r.created_at,
+          }),
+        ),
+      }
+    },
+
+    async addEvent(householdId, input) {
+      const me = await uid()
+      const data = check(await sb().from('calendar_events').insert({ ...eventToRow(input), household_id: householdId, added_by: me }).select('id').single()) as {
+        id: string
+      }
+      return data.id
+    },
+
+    async updateEvent(eventId, input) {
+      check(await sb().from('calendar_events').update(eventToRow(input)).eq('id', eventId))
+    },
+
+    async deleteEvent(eventId) {
+      check(await sb().from('calendar_events').delete().eq('id', eventId))
+    },
+
+    subscribeCalendar(householdId, onChange) {
+      const channel = sb()
+        .channel(`calendar-${householdId}`)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'calendar_events', filter: `household_id=eq.${householdId}` }, () => onChange())
+        .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'calendar_events' }, () => onChange())
       channel.subscribe()
       return () => {
         void sb().removeChannel(channel)

@@ -222,3 +222,41 @@ export interface TaskData {
   tasks: Task[]
   completions: TaskCompletion[]
 }
+
+/* ---------------------------------------------------------------------------
+ * Calendar
+ * ------------------------------------------------------------------------- */
+
+export type EventCategory = 'us' | 'family' | 'work' | 'travel' | 'birthday'
+export type EventRepeat = 'week' | 'month' | 'year'
+
+/** Dates are YYYY-MM-DD and times HH:MM, both wall-clock (no time zone). */
+export interface CalendarEventInput {
+  title: string
+  notes: string | null
+  location: string | null
+  startsOn: string
+  /** null = a one-day event. */
+  endsOn: string | null
+  /** null = all day. */
+  startTime: string | null
+  endTime: string | null
+  category: EventCategory
+  /** Who it's for; null = both of us. */
+  forUser: string | null
+  repeatUnit: EventRepeat | null
+  repeatEvery: number
+  repeatUntil: string | null
+  /** The date idea this plans ("Plan it" on an idea). */
+  dateIdeaId: string | null
+}
+
+export interface CalendarEvent extends CalendarEventInput {
+  id: string
+  addedBy: string | null
+  createdAt: string
+}
+
+export interface CalendarData {
+  events: CalendarEvent[]
+}

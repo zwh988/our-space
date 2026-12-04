@@ -8,6 +8,7 @@ import { useCollection } from '../state/Collection'
 import { useFood } from '../state/Food'
 import { useDates } from '../state/Dates'
 import { useTasks } from '../state/Tasks'
+import { useCalendar } from '../state/Calendar'
 import { useToast } from '../state/Toasts'
 import { PixelAvatar } from '../components/PixelAvatar'
 import { AvatarPicker } from '../components/AvatarPicker'
@@ -24,6 +25,7 @@ export function Settings() {
   const food = useFood()
   const dates = useDates()
   const tasks = useTasks()
+  const cal = useCalendar()
   const toast = useToast()
   const [name, setName] = useState(me?.displayName ?? '')
   const [avatar, setAvatar] = useState(me?.avatar ?? 'cat')
@@ -89,7 +91,7 @@ export function Settings() {
     const titles = new Map(c.data.movies.map((m) => [m.id, m.title]))
     const payload = {
       format: 'our-space-export',
-      version: 4, // 4: adds tasks
+      version: 5, // 4: adds tasks; 5: adds the calendar
       exportedAt: new Date().toISOString(),
       household: { id: membership.household.id, name: membership.household.name },
       members: membership.members,
@@ -112,6 +114,9 @@ export function Settings() {
       tasks: {
         tasks: tasks.data.tasks,
         completions: tasks.data.completions.map((x) => ({ ...x, task: taskTitles.get(x.taskId) })),
+      },
+      calendar: {
+        events: cal.data.events.map((e) => ({ ...e, dateIdea: e.dateIdeaId ? ideaTitles.get(e.dateIdeaId) : undefined })),
       },
     }
     if (missing.length) toast.error(`${missing.length} photo(s) couldn’t be included. Check your connection and export again.`)
@@ -197,11 +202,11 @@ export function Settings() {
 
         <section className="card">
           <h2>Your data</h2>
-          <p>Download everything as one JSON file: movies and series, watch history, food places and visits, date ideas and the dates you did, tasks, and both your ratings, reviews and photos.</p>
+          <p>Download everything as one JSON file: movies and series, watch history, food places and visits, date ideas and the dates you did, tasks, calendar events, and both your ratings, reviews and photos.</p>
           <p className="muted small">
             {c.data.movies.length} titles · {food.data.places.length} places · last synced {c.lastSynced ? formatDate(c.lastSynced, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'never'}
           </p>
-          <button className="btn" onClick={() => void exportData()} disabled={!c.loaded || !food.loaded || !dates.loaded || !tasks.loaded || exporting}>
+          <button className="btn" onClick={() => void exportData()} disabled={!c.loaded || !food.loaded || !dates.loaded || !tasks.loaded || !cal.loaded || exporting}>
             <Download size={18} aria-hidden /> {exporting ? 'Preparing export…' : 'Export our data'}
           </button>
         </section>
