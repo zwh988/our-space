@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { SUPABASE_ANON_KEY } from '../lib/config'
 import { getSupabase } from '../lib/supabase'
 import { loginToEmail } from '../lib/login'
-import type { Collection, FoodData, FoodPlace, FoodPlaceInput, FoodRating, FoodVisit, Membership, Movie, MovieMeta, Rating, SessionUser, WatchedRecord, WatchlistEntry } from '../lib/types'
+import type { Collection, DateCompletion, DateData, DateIdea, DateIdeaInput, DateRating, FoodData, FoodPlace, FoodPlaceInput, FoodRating, FoodVisit, Membership, Movie, MovieMeta, Rating, SessionUser, WatchedRecord, WatchlistEntry } from '../lib/types'
 import type { Backend } from './backend'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -66,7 +66,18 @@ function placeToRow(p: FoodPlaceInput) {
   }
 }
 
-const PHOTO_BUCKET = 'food-photos'
+function ideaToRow(i: DateIdeaInput) {
+  return {
+    title: i.title,
+    notes: i.notes || null,
+    category: i.category || null,
+    cost_level: i.costLevel ?? null,
+    duration: i.duration ?? null,
+    link: i.link || null,
+    food_place_id: i.foodPlaceId || null,
+  }
+}
+
 // Signed URLs for private photos, reused until shortly before they expire.
 const signed = new Map<string, { url: string; until: number }>()
 
@@ -330,29 +341,6 @@ export function createSupabaseBackend(): Backend {
       check(await sb().from('food_ratings').delete().eq('place_id', placeId).eq('user_id', me))
     },
 
-    async uploadFoodPhoto(householdId, photo) {
-      const me = await uid()
-      const ext = photo.type === 'image/webp' ? 'webp' : photo.type === 'image/png' ? 'png' : 'jpg'
-      const path = `${householdId}/${me}/${crypto.randomUUID()}.${ext}`
-      check(await sb().storage.from(PHOTO_BUCKET).upload(path, photo, { contentType: photo.type || 'image/jpeg', upsert: false }))
-      return path
-    },
-
-    async foodPhotoUrl(path) {
-      const hit = signed.get(path)
-      if (hit && hit.until > Date.now()) return hit.url
-      const ttl = 60 * 60 * 24 // a day
-      const data = check(await sb().storage.from(PHOTO_BUCKET).createSignedUrl(path, ttl)) as { signedUrl: string }
-      signed.set(path, { url: data.signedUrl, until: Date.now() + (ttl - 600) * 1000 })
-      return data.signedUrl
-    },
-
-    async deleteFoodPhotos(paths) {
-      if (paths.length === 0) return
-      check(await sb().storage.from(PHOTO_BUCKET).remove(paths))
-      for (const p of paths) signed.delete(p)
-    },
-
     subscribeFood(householdId, onChange) {
       const filter = `household_id=eq.${householdId}`
       const channel = sb().channel(`food-${householdId}`)
@@ -364,6 +352,124 @@ export function createSupabaseBackend(): Backend {
       return () => {
         void sb().removeChannel(channel)
       }
+    },
+
+    async loadDates(householdId): Promise<DateData> {
+      const [ideas, done, ratings] = await Promise.all([
+        sb().from('date_ideas').select('*').eq('household_id', householdId),
+        sb().from('date_completions').select('id,idea_id,done_on,added_by,created_at').eq('household_id', householdId),
+        sb().from('date_ratings').select('id,idea_id,user_id,tier,review,photos,updated_at').eq('household_id', householdId),
+      ])
+      return {
+        ideas: (check(ideas) as any[]).map(
+          (r): DateIdea => ({
+            id: r.id,
+            title: r.title,
+            notes: r.notes,
+            category: r.category,
+            costLevel: r.cost_level,
+            duration: r.duration,
+            link: r.link,
+            foodPlaceId: r.food_place_id,
+            addedBy: r.added_by,
+            createdAt: r.created_at,
+          }),
+        ),
+        completions: (check(done) as any[]).map(
+          (r): DateCompletion => ({ id: r.id, ideaId: r.idea_id, doneOn: r.done_on, addedBy: r.added_by, createdAt: r.created_at }),
+        ),
+        ratings: (check(ratings) as any[]).map(
+          (r): DateRating => ({
+            id: r.id,
+            ideaId: r.idea_id,
+            userId: r.user_id,
+            tier: r.tier,
+            review: r.review,
+            photos: r.photos ?? [],
+            updatedAt: r.updated_at,
+          }),
+        ),
+      }
+    },
+
+    async addIdea(householdId, input) {
+      const me = await uid()
+      const data = check(await sb().from('date_ideas').insert({ ...ideaToRow(input), household_id: householdId, added_by: me }).select('id').single()) as {
+        id: string
+      }
+      return data.id
+    },
+
+    async updateIdea(ideaId, input) {
+      check(await sb().from('date_ideas').update(ideaToRow(input)).eq('id', ideaId))
+    },
+
+    async deleteIdea(ideaId) {
+      check(await sb().from('date_ideas').delete().eq('id', ideaId))
+    },
+
+    async logDate(householdId, ideaId, doneOn) {
+      const me = await uid()
+      check(await sb().from('date_completions').insert({ household_id: householdId, idea_id: ideaId, done_on: doneOn, added_by: me }))
+    },
+
+    async updateDateDone(completionId, doneOn) {
+      check(await sb().from('date_completions').update({ done_on: doneOn }).eq('id', completionId))
+    },
+
+    async deleteDateDone(completionId) {
+      check(await sb().from('date_completions').delete().eq('id', completionId))
+    },
+
+    async saveDateRating(householdId, ideaId, tier, review, photos) {
+      const me = await uid()
+      check(
+        await sb()
+          .from('date_ratings')
+          .upsert({ household_id: householdId, idea_id: ideaId, user_id: me, tier, review, photos }, { onConflict: 'idea_id,user_id' }),
+      )
+    },
+
+    async deleteDateRating(ideaId) {
+      const me = await uid()
+      check(await sb().from('date_ratings').delete().eq('idea_id', ideaId).eq('user_id', me))
+    },
+
+    subscribeDates(householdId, onChange) {
+      const filter = `household_id=eq.${householdId}`
+      const channel = sb().channel(`dates-${householdId}`)
+      for (const table of ['date_ideas', 'date_completions', 'date_ratings']) {
+        channel.on('postgres_changes', { event: '*', schema: 'public', table, filter }, () => onChange())
+        channel.on('postgres_changes', { event: 'DELETE', schema: 'public', table }, () => onChange())
+      }
+      channel.subscribe()
+      return () => {
+        void sb().removeChannel(channel)
+      }
+    },
+
+    async uploadPhoto(bucket, householdId, photo) {
+      const me = await uid()
+      const ext = photo.type === 'image/webp' ? 'webp' : photo.type === 'image/png' ? 'png' : 'jpg'
+      const path = `${householdId}/${me}/${crypto.randomUUID()}.${ext}`
+      check(await sb().storage.from(bucket).upload(path, photo, { contentType: photo.type || 'image/jpeg', upsert: false }))
+      return path
+    },
+
+    async photoUrl(bucket, path) {
+      const key = `${bucket}/${path}`
+      const hit = signed.get(key)
+      if (hit && hit.until > Date.now()) return hit.url
+      const ttl = 60 * 60 * 24 // a day
+      const data = check(await sb().storage.from(bucket).createSignedUrl(path, ttl)) as { signedUrl: string }
+      signed.set(key, { url: data.signedUrl, until: Date.now() + (ttl - 600) * 1000 })
+      return data.signedUrl
+    },
+
+    async deletePhotos(bucket, paths) {
+      if (paths.length === 0) return
+      check(await sb().storage.from(bucket).remove(paths))
+      for (const p of paths) signed.delete(`${bucket}/${p}`)
     },
 
     async authHeaders() {

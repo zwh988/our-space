@@ -157,3 +157,28 @@ export function BowlArt({ label = 'A noodle bowl' }: { label?: string }) {
     </Frame>
   )
 }
+
+export function JarArt({ label = 'A jar of date ideas' }: { label?: string }) {
+  return (
+    <Frame label={label}>
+      {/* lid */}
+      <rect x="56" y="14" width="48" height="12" rx="4" fill="#d6b874" {...S} />
+      <path d="M62 20 h36" {...S} strokeWidth={2} opacity=".5" />
+      {/* glass */}
+      <path d="M60 26 h40 v6 q14 6 14 22 v40 q0 12 -12 12 h-44 q-12 0 -12 -12 v-40 q0 -16 14 -22z" fill="#eef3f1" {...S} />
+      {/* folded notes */}
+      <rect x="54" y="80" width="22" height="14" rx="2" fill="#c9908f" {...S} strokeWidth={2.5} transform="rotate(-12 65 87)" />
+      <rect x="78" y="82" width="22" height="14" rx="2" fill="#86a897" {...S} strokeWidth={2.5} transform="rotate(10 89 89)" />
+      <rect x="64" y="66" width="22" height="14" rx="2" fill="#d6b874" {...S} strokeWidth={2.5} transform="rotate(6 75 73)" />
+      <rect x="86" y="62" width="18" height="12" rx="2" fill="#8fa5ba" {...S} strokeWidth={2.5} transform="rotate(-16 95 68)" />
+      <rect x="52" y="60" width="18" height="12" rx="2" fill="#c69c7e" {...S} strokeWidth={2.5} transform="rotate(14 61 66)" />
+      {/* shine */}
+      <path d="M56 50 q-4 10 -3 26" fill="none" stroke="#fff" strokeWidth={4} strokeLinecap="round" opacity=".9" />
+      {/* heart tag */}
+      <path d="M104 40 q10 -2 18 8" fill="none" {...S} strokeWidth={2} />
+      <path d="M128 50 c-3 -6 -12 -4 -9 3 c1 3 6 7 9 9 c3 -2 8 -6 9 -9 c3 -7 -6 -9 -9 -3z" fill="#c9908f" {...S} strokeWidth={2.5} />
+      {spark(28, 36)}
+      {spark(142, 92, 5, '#86a897')}
+    </Frame>
+  )
+}

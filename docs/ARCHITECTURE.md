@@ -22,7 +22,7 @@ Supabase project
                           checks for a real user session itself (the gateway also lets the publishable key through)
   Edge Function `places`  supabase/functions/places — read-only Google Places (New) proxy holding the key;
                           same user check; fixed field masks; responses marked no-store
-  Storage bucket          `food-photos` (private) — review photos, <household_id>/<user_id>/<file>.jpg
+  Storage buckets         `food-photos`, `date-photos` (private) — rating photos, <household_id>/<user_id>/<file>.jpg
 ```
 
 ## Backend coupling rules
@@ -42,6 +42,8 @@ Supabase project
 - Migrations are named `<timestamp>_<name>.sql` (Supabase CLI format).
 - Shared records carry `household_id`; personal contributions (ratings) carry `user_id` too. RLS: members read the household's rows; only authors edit their own ratings. A future "private" record type adds its own owner-only policy.
 - **Food places** (`food_places`, `food_visits`, `food_ratings`) mirror the movie tables: a place is "to try" until it has a visit; visits allow repeats with an optional date; one rating per person per place. `google_place_id` is optional (places can be added by hand) and unique per household. Google's terms allow storing only the place ID, so name, cuisine, area, price and notes are the household's own editable fields; address, hours, Google rating and Google photos are fetched live through the `places` function and kept in memory only (never in the database or the offline cache).
+- **Date ideas** (`date_ideas`, `date_completions`, `date_ratings`) follow the same pattern: an idea is "in the jar" until it has a completion; completions allow repeats with an optional date; one rating per person per idea. `food_place_id` optionally links an idea to one of the household's food places (a trigger checks it's the same household; deleting the place clears the link). `link` must start with `http(s)://`.
+- **Rating photos** live in private buckets: `food-photos` for food ratings and `date-photos` for date ratings, with the same rules. The description below uses food; dates are identical.
 - **Review photos** live in the private `food-photos` bucket. `food_ratings.photos` holds up to 4 relative paths; a trigger requires each path to be in `<household_id>/<author's user_id>/`. Storage policies: members of the household (first folder) can read; you can upload only into your own folder; any member can delete household photos (deleting a shared place removes both people's reviews). The client shrinks photos to at most 1600 px JPEG before upload (EXIF, including GPS, is dropped) and shows them through short-lived signed URLs. The migration's Storage section is skipped when there's no `storage` schema.
 - **Movies and series share one set of tables.** `movies` holds any watchable title; `media_type` (`movie` | `tv`) says which, and the series-only columns (`season_count`, `episode_count`, `last_air_year`, `show_status`) are null for movies. Uniqueness is `(household_id, media_type, tmdb_id)` because TMDB movie and TV ids are separate number spaces. `watchlist_entries`, `watched_records` (for a series: when you finished it) and `movie_ratings` apply to both unchanged. The table keeps the name `movies` to avoid churning every query; the client calls the kind `MediaKind` (`src/lib/media.ts` holds the wording that differs).
 - Onboarding goes through two `security definer` RPCs: `create_household` and `join_household` (invite code, max 2 members).
@@ -94,8 +96,8 @@ Free projects pause after about a week of inactivity. `.github/workflows/keepali
 - **Database:** `pg_dump` against the project's connection string (Supabase dashboard → Connect), e.g.
   `pg_dump --no-owner --no-privileges --schema=public "$DATABASE_URL" > backup.sql`.
   `supabase db dump --data-only` also works. Auth users are in the `auth` schema; dump it separately if accounts should move too (password hashes move with it).
-- **Uploaded files:** review photos in the `food-photos` bucket, referenced by relative paths. Copy the bucket with the Storage API or S3-compatible tools (Storage → S3 settings in the dashboard).
-- **In-app:** Settings → "Export our data" downloads one JSON file with movies, series, food places, visits, both people's ratings and reviews, and every review photo embedded as a data URL.
+- **Uploaded files:** rating photos in the `food-photos` and `date-photos` buckets, referenced by relative paths. Copy the bucket with the Storage API or S3-compatible tools (Storage → S3 settings in the dashboard).
+- **In-app:** Settings → "Export our data" downloads one JSON file (format version 3) with movies, series, food places and visits, date ideas and completions, both people's ratings and reviews, and every rating photo embedded as a data URL.
 
 ## Google Places costs
 
@@ -109,7 +111,7 @@ Billed per request by Google (a billing account is required). With fixed field m
 2. Apply `supabase/migrations/*` in order to the new database.
 3. Copy data: `pg_dump` the `public` schema (and `auth` for existing accounts) from managed, restore into self-hosted. Keep the JWT secret consistent, or have both people sign in again.
 4. Deploy the `tmdb` and `places` edge functions and set `TMDB_READ_TOKEN` and `GOOGLE_MAPS_API_KEY` on the new instance.
-5. Copy the `food-photos` Storage bucket.
+5. Copy the `food-photos` and `date-photos` Storage buckets.
 6. Change `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` in CI and redeploy the frontend. No code changes expected.
    Disable or delete `.github/workflows/keepalive.yml`, which is no longer needed (the `keepalive()` function is harmless to keep).
 7. Consider: remote access (reverse proxy / tunnel), TLS renewal, backups of the home server, uptime (the PWA's offline read cache softens short outages), email delivery for auth if magic links/password resets are added.

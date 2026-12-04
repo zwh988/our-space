@@ -2,6 +2,7 @@ import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { SessionProvider, useSession } from './state/Session'
 import { CollectionProvider } from './state/Collection'
 import { FoodProvider } from './state/Food'
+import { DatesProvider } from './state/Dates'
 import { ToastProvider } from './state/Toasts'
 import { AppShell } from './components/AppShell'
 import { Loading } from './components/Illustrations'
@@ -14,6 +15,7 @@ import { Watchlist } from './pages/Watchlist'
 import { Watched } from './pages/Watched'
 import { SectionPage } from './pages/SectionPage'
 import { FoodLayout, FoodList } from './pages/Food'
+import { DateList, DatesLayout } from './pages/Dates'
 import { Settings } from './pages/Settings'
 
 function Gate() {
@@ -30,6 +32,7 @@ function Gate() {
   return (
     <CollectionProvider>
       <FoodProvider>
+        <DatesProvider>
         <Routes>
           <Route element={<AppShell />}>
             <Route index element={<Home />} />
@@ -47,12 +50,18 @@ function Gate() {
               <Route path="to-try" element={<FoodList key="to-try" tab="to-try" />} />
               <Route path="visited" element={<FoodList key="visited" tab="visited" />} />
             </Route>
+            <Route path="explore/dates" element={<DatesLayout />}>
+              <Route index element={<Navigate to="jar" replace />} />
+              <Route path="jar" element={<DateList key="jar" tab="jar" />} />
+              <Route path="done" element={<DateList key="done" tab="done" />} />
+            </Route>
             <Route path="plans" element={<SectionPage section="plans" />} />
             <Route path="household" element={<SectionPage section="household" />} />
             <Route path="settings" element={<Settings />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
         </Routes>
+        </DatesProvider>
       </FoodProvider>
     </CollectionProvider>
   )

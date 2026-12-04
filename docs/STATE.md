@@ -3,6 +3,15 @@
 _Last updated: 2026-12-04_
 
 ## Latest changes
+- **Date ideas** (2026-12-04): Explore → Date ideas is live, with **In the jar** and **Done** tabs.
+  - Add an idea with an optional category (suggestion chips or your own), cost (Free–$$$), time needed, web link, notes and a linked Food place. You can mark it as already done when adding it.
+  - The detail has "We did this" / "We did it again" (date optional, repeats allowed, editable later), the link, a button to the linked food place, and, once done, both people's S–D tier, review and up to 4 photos.
+  - Jar filters (category, cost, time, added by) and Done filters (category, needs my rating); sorts including either person's tier; a "Pick from the jar" picker. Home has a "Date night?" card, dates join "Waiting for your rating", and there's a Date ideas module tile and Explore card. The export (now version 3) includes date ideas and embeds their photos.
+  - Shared pieces, so Food and Dates don't duplicate code: `useHouseholdData` (offline cache, live sync, online-only writes), `savePhotoRating`, `PhotoRatingCard`, `ShufflePicker`, `useDetailParam`, `Photos.tsx` and `WhenPicker.tsx`. Photo backend methods now take a bucket.
+  - New jar illustration: `public/art/illustrations/jar.png`.
+  - Schema: migration `20261204170000_date_ideas.sql` adds the three tables, the private `date-photos` bucket and its policies. `npm run test:db` runs 87 checks, all passing.
+  - Verified in demo mode at desktop and 375 px: add (bad links refused), mark done, the detail following its tab, rate with a photo, the food-place link, the jar picker from the list and Home, Explore counts, and the Food rating card after the refactor. No console errors after a clean reload. The export button wasn't clicked (it downloads a file).
+  - **Not live yet.** The owner needs to run `npx supabase db push --remote`. Real Storage uploads (both buckets) are still untested on the hosted project.
 - **Fixes** (2026-12-04): Escape inside a dialog no longer also closes the movie or place detail behind it. An open place now follows its tab: logging its first visit switches the list to Visited, and deleting its last visit switches back to To try.
 - **Art is now replaceable files** (2026-12-04): every code-drawn picture is a PNG in `public/art/`: 7 illustrations, 6 avatars, 6 decorations, logo, app icon and paper texture. The app loads those files, so redrawing one means saving over it. `docs/ASSETS.md` lists every file, its size and where it appears. `npm run art` regenerates missing PNGs from the original drawings (moved to `src/art-source/`). `npm run icons` now builds the PWA icons and `favicon.png` from `public/art/app-icon.png` and `logo.png`; `favicon.svg` is gone. Verified in demo mode: all images load on Home, Watch, Settings and Food.
 - **Food places** (2026-12-04): Explore → Food places is live, with **To try** and **Visited** tabs.
@@ -13,7 +22,7 @@ _Last updated: 2026-12-04_
   - New edge function `supabase/functions/places` proxies Google Places (New) with a server-side key.
   - Verified in demo mode at desktop and 344 px: add via search, add as visited, rate with a photo, photo viewer, Google gallery, Home list, and fold 344 ↔ 880 keeping a review draft. No console errors. The export button wasn't clicked (it downloads a file).
   - **Decision (2026-12-04): run without Google for now.** The owner's Google Cloud project has no billing account, and Google requires one for every Maps Platform API, so Google search, details and photos are switched off (`VITE_GOOGLE_PLACES` unset). Places are added by hand; "Open in Google Maps" and Directions still work (plain links, no API). All the Google code stays in place. **Later, if hand entry turns out not to be enough:** link billing, set daily quota caps (see ARCHITECTURE → Google Places costs), set the key secret, deploy `places`, and set the repository variable `VITE_GOOGLE_PLACES=on`.
-  - **Not live yet.** The owner still needs to push the migration with `npx supabase db push --remote` (without `--remote` the CLI targets a local Docker stack). Real Storage uploads are untested until then.
+  - Live: migration applied by the owner with `npx supabase db push --remote` (without `--remote` the CLI targets a local Docker stack). Real Storage uploads are still untested.
 - **Series** (2026-12-04): the Movies tab is now **Watch**, with a Movies / Series switch. There is no episode tracking, by the owner's choice: a series is either on the watchlist or finished. Each person gives it one S–D rating for the whole show.
   - Schema: migration `20261204150000_series.sql` adds `media_type` and the series columns to `movies`, and changes uniqueness to include the kind. `npm run test:db` now runs 44 checks, all passing.
   - The TMDB proxy allows `search/tv`, `tv/{id}`, `genre/tv/list` and `trending/tv/*`.
@@ -48,7 +57,7 @@ _Last updated: 2026-12-04_
   - Home: greeting, stats, picker, "waiting for your rating", recent rows, module overview;
   - Movies: Discover (trending, search, load more), Watchlist (grid or list, sort, filters by genre / who added / length, random picker), Watched (grouped by month, sort by date / title / either person's tier, tier filter, "needs my rating");
   - movie detail: add/remove, mark watched with a date, watched again, edit or delete viewings, both ratings with only your own editable;
-  - placeholder pages for Explore, Plans and Household;
+  - placeholder pages for Plans and Household, and for Memories under Explore;
   - Settings: profile and avatar, invite code, tier legend, JSON export, TMDB attribution, sign out.
 - **Assets:**
   - logo and app icons (`npm run icons`);

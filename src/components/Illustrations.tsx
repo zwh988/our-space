@@ -20,6 +20,8 @@ export const CloudArt = ({ label = 'A sleepy cloud' }: { label?: string }) => <A
 export const ClapperArt = () => <Art file="clapper" label="" className="clapper-art" />
 /** Food places: a steaming noodle bowl. */
 export const BowlArt = ({ label = 'A noodle bowl' }: { label?: string }) => <Art file="bowl" label={label} />
+/** Date ideas: a jar of folded notes. */
+export const JarArt = ({ label = 'A jar of date ideas' }: { label?: string }) => <Art file="jar" label={label} />
 
 /** Loading: three bouncing kernels (CSS animation, not an image). */
 export function Loading({ label = 'Loading' }: { label?: string }) {

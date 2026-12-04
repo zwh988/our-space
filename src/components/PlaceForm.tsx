@@ -5,7 +5,7 @@ import { cuisineFromType, googlePlacesEnabled, newSessionToken, placeDetails, se
 import { errorMessage } from '../lib/format'
 import { useFood } from '../state/Food'
 import { Dialog } from './Dialog'
-import { useWhen, WhenPicker } from './FoodBits'
+import { useWhen, WhenPicker } from './WhenPicker'
 
 const BLANK: FoodPlaceInput = { googlePlaceId: null, name: '', cuisine: null, area: null, priceLevel: null, notes: null }
 
@@ -243,7 +243,7 @@ export function AddPlaceDialog({ open, onClose, onAdded }: { open: boolean; onCl
             <input type="checkbox" checked={beenAlready} onChange={(e) => setBeenAlready(e.target.checked)} />
             <span>We’ve already been here</span>
           </label>
-          {beenAlready && <WhenPicker w={when} />}
+          {beenAlready && <WhenPicker w={when} label="Visited on" />}
           <div className="row-end">
             {googlePlacesEnabled ? (
               <button className="btn ghost" onClick={() => setStep('search')} disabled={busy}>

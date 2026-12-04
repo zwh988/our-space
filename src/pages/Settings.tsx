@@ -6,9 +6,11 @@ import { DEMO_MODE } from '../lib/config'
 import { useSession } from '../state/Session'
 import { useCollection } from '../state/Collection'
 import { useFood } from '../state/Food'
+import { useDates } from '../state/Dates'
 import { useToast } from '../state/Toasts'
 import { AVATARS, AVATAR_KEYS, PixelAvatar } from '../components/PixelAvatar'
 import { errorMessage, formatDate, todayISO } from '../lib/format'
+import type { PhotoBucket } from '../lib/types'
 import { displayLogin } from '../lib/login'
 import { TIERS } from '../lib/tiers'
 import { TierBadge } from '../components/TierBadge'
@@ -31,6 +33,7 @@ export function Settings() {
   const { me, partner, membership, user, refreshMembership, signOut } = useSession()
   const c = useCollection()
   const food = useFood()
+  const dates = useDates()
   const toast = useToast()
   const [name, setName] = useState(me?.displayName ?? '')
   const [avatar, setAvatar] = useState(me?.avatar ?? 'cat')
@@ -73,20 +76,26 @@ export function Settings() {
 
   const downloadExport = async () => {
     // Review photos are embedded as data URLs, so the file holds everything.
-    const photos: Record<string, string> = {}
     const missing: string[] = []
-    for (const path of food.data.ratings.flatMap((r) => r.photos)) {
-      try {
-        photos[path] = await toDataUrl(await backend.foodPhotoUrl(path))
-      } catch {
-        missing.push(path)
+    const embed = async (bucket: PhotoBucket, paths: string[]) => {
+      const out: Record<string, string> = {}
+      for (const path of paths) {
+        try {
+          out[path] = await toDataUrl(await backend.photoUrl(bucket, path))
+        } catch {
+          missing.push(path)
+        }
       }
+      return out
     }
+    const foodPhotos = await embed('food-photos', food.data.ratings.flatMap((r) => r.photos))
+    const datePhotos = await embed('date-photos', dates.data.ratings.flatMap((r) => r.photos))
+    const ideaTitles = new Map(dates.data.ideas.map((i) => [i.id, i.title]))
     const placeNames = new Map(food.data.places.map((p) => [p.id, p.name]))
     const titles = new Map(c.data.movies.map((m) => [m.id, m.title]))
     const payload = {
       format: 'our-space-export',
-      version: 2,
+      version: 3,
       exportedAt: new Date().toISOString(),
       household: { id: membership.household.id, name: membership.household.name },
       members: membership.members,
@@ -98,7 +107,13 @@ export function Settings() {
         places: food.data.places,
         visits: food.data.visits.map((v) => ({ ...v, place: placeNames.get(v.placeId) })),
         ratings: food.data.ratings.map((r) => ({ ...r, place: placeNames.get(r.placeId) })),
-        photos,
+        photos: foodPhotos,
+      },
+      dates: {
+        ideas: dates.data.ideas,
+        completions: dates.data.completions.map((x) => ({ ...x, idea: ideaTitles.get(x.ideaId) })),
+        ratings: dates.data.ratings.map((r) => ({ ...r, idea: ideaTitles.get(r.ideaId) })),
+        photos: datePhotos,
       },
     }
     if (missing.length) toast.error(`${missing.length} photo(s) couldn’t be included. Check your connection and export again.`)
@@ -184,7 +199,7 @@ export function Settings() {
 
         <section className="card">
           <h2>Your data</h2>
-          <p>Download everything as one JSON file: movies and series, watch history, food places and visits, and both your ratings, reviews and review photos.</p>
+          <p>Download everything as one JSON file: movies and series, watch history, food places and visits, date ideas and the dates you did, and both your ratings, reviews and photos.</p>
           <p className="muted small">
             {c.data.movies.length} titles · {food.data.places.length} places · last synced {c.lastSynced ? formatDate(c.lastSynced, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'never'}
           </p>

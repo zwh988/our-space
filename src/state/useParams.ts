@@ -62,30 +62,39 @@ export function useKind(): MediaKind {
   return kindFromPath(pathname.split('/')[1])
 }
 
-/** Open / close the food place detail panel (`?p=<place id>`). Opening pushes history so Back closes it. */
-export function usePlaceDetail(): { placeId: string | null; open(id: string): void; close(): void } {
+/** Open / close a detail panel keyed by an id in the query (`?p=` place, `?d=` date idea). Opening pushes history so Back closes it. */
+export function useDetailParam(key: string): { id: string | null; open(id: string): void; close(): void } {
   const [params, setParams] = useSearchParams()
-  const placeId = params.get('p') || null
+  const id = params.get(key) || null
   const open = useCallback(
-    (id: string) =>
+    (v: string) =>
       setParams((prev) => {
         const next = new URLSearchParams(prev)
-        next.set('p', id)
+        next.set(key, v)
         return next
       }),
-    [setParams],
+    [key, setParams],
   )
   const close = useCallback(
     () =>
       setParams(
         (prev) => {
           const next = new URLSearchParams(prev)
-          next.delete('p')
+          next.delete(key)
           return next
         },
         { replace: true },
       ),
-    [setParams],
+    [key, setParams],
   )
-  return { placeId, open, close }
+  return { id, open, close }
 }
+
+/** The food place detail panel (`?p=<place id>`). */
+export function usePlaceDetail(): { placeId: string | null; open(id: string): void; close(): void } {
+  const { id, open, close } = useDetailParam('p')
+  return { placeId: id, open, close }
+}
+
+/** The date idea detail panel (`?d=<idea id>`). */
+export const useIdeaDetail = () => useDetailParam('d')

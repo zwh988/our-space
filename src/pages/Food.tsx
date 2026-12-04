@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 import { Bookmark, CalendarCheck, Dices, Plus, SlidersHorizontal } from 'lucide-react'
 import type { FoodPlace, FoodVisit } from '../lib/types'
@@ -13,9 +13,8 @@ import { PlaceThumb, priceLabel } from '../components/FoodBits'
 import { NoTier, TierBadge } from '../components/TierBadge'
 import { PixelAvatar } from '../components/PixelAvatar'
 import { EmptyState } from '../components/EmptyState'
-import { Dialog } from '../components/Dialog'
-import { BowlArt, DiceArt, Loading } from '../components/Illustrations'
-import { Sparkle } from '../components/Decor'
+import { ShufflePicker } from '../components/ShufflePicker'
+import { BowlArt, Loading } from '../components/Illustrations'
 
 /** Explore → Food places: To try / Visited, with the place detail beside (or over) the list. */
 export function FoodLayout() {
@@ -273,11 +272,13 @@ export function FoodList({ tab }: { tab: 'to-try' | 'visited' }) {
         </ul>
       )}
 
-      <FoodPicker
+      <ShufflePicker
         open={picker}
         onClose={() => setPicker(false)}
-        places={filtered.map((r) => r.p)}
-        onOpenPlace={open}
+        items={filtered.map(({ p }) => ({ id: p.id, title: p.name, sub: [p.cuisine, p.area, priceLabel(p.priceLevel)].filter(Boolean).join(' · ') }))}
+        onChoose={open}
+        chooseLabel="Let’s go here"
+        emptyText="Nothing to pick from — add a place or loosen the filters."
         title={isVisited ? 'Which favourite tonight?' : 'Where should we eat?'}
         scopeNote={activeFilters ? `Picking from ${filtered.length} filtered places` : `Picking from all ${filtered.length} places`}
       />
@@ -285,96 +286,3 @@ export function FoodList({ tab }: { tab: 'to-try' | 'visited' }) {
   )
 }
 
-/** Shuffles through the given places and lands on one. */
-function FoodPicker({ open, onClose, places, onOpenPlace, title, scopeNote }: {
-  open: boolean
-  onClose(): void
-  places: FoodPlace[]
-  onOpenPlace(id: string): void
-  title: string
-  scopeNote: string
-}) {
-  const [current, setCurrent] = useState<FoodPlace | null>(null)
-  const [spinning, setSpinning] = useState(false)
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-  const last = useRef<string | null>(null)
-
-  const spin = () => {
-    if (places.length === 0) return
-    clearTimeout(timer.current)
-    const pool = places.length > 1 ? places.filter((p) => p.id !== last.current) : places
-    const final = pool[Math.floor(Math.random() * pool.length)]
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || places.length === 1) {
-      setCurrent(final)
-      last.current = final.id
-      return
-    }
-    setSpinning(true)
-    let step = 0
-    const tick = () => {
-      step++
-      if (step >= 14) {
-        setCurrent(final)
-        last.current = final.id
-        setSpinning(false)
-        return
-      }
-      setCurrent(places[Math.floor(Math.random() * places.length)])
-      timer.current = setTimeout(tick, 50 + step * 12)
-    }
-    tick()
-  }
-
-  useEffect(() => {
-    if (open) spin()
-    else {
-      clearTimeout(timer.current)
-      setSpinning(false)
-    }
-    return () => clearTimeout(timer.current)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open])
-
-  return (
-    <Dialog open={open} onClose={onClose} title={title} className="dialog-picker">
-      {places.length === 0 ? (
-        <div className="empty-state">
-          <div className="empty-art">
-            <DiceArt />
-          </div>
-          <p>Nothing to pick from — add a place or loosen the filters.</p>
-        </div>
-      ) : (
-        <div className="picker">
-          <p className="picker-scope">{scopeNote}</p>
-          <div className={`picker-stage food-picker-stage ${spinning ? 'spinning' : 'landed'}`} aria-live="polite">
-            {current && (
-              <div className="food-picker-card">
-                {!spinning && <Sparkle className="picker-spark a" size={26} />}
-                <strong>{current.name}</strong>
-                <span>{[current.cuisine, current.area, priceLabel(current.priceLevel)].filter(Boolean).join(' · ')}</span>
-              </div>
-            )}
-          </div>
-          <div className="row-center">
-            <button className="btn" onClick={spin} disabled={spinning}>
-              <Dices size={18} aria-hidden /> Pick again
-            </button>
-            <button
-              className="btn primary"
-              disabled={spinning || !current}
-              onClick={() => {
-                if (current) {
-                  onClose()
-                  onOpenPlace(current.id)
-                }
-              }}
-            >
-              Let’s go here
-            </button>
-          </div>
-        </div>
-      )}
-    </Dialog>
-  )
-}

@@ -227,6 +227,44 @@ ok('A deletes the place (cascades visits and ratings)', r.rows.length === 1, r.e
 r = await as(B, `select count(*)::int n from food_ratings`)
 ok('Ratings went with the place', r.rows[0]?.n === 0)
 
+// --- date ideas
+r = await as(A, `insert into food_places (household_id, name, added_by) values ($1, 'Pasta bar', $2) returning id`, [hid, A])
+const placeForDate = r.rows[0]?.id
+r = await as(A, `insert into date_ideas (household_id, title, category, cost_level, duration, food_place_id, added_by) values ($1, 'Pasta night out', 'Food & drink', 2, 'evening', $2, $3) returning id`, [hid, placeForDate, A])
+ok('A adds a date idea linked to a food place', !r.error, r.error)
+const iid = r.rows[0]?.id
+r = await as(A, `insert into date_ideas (household_id, title, food_place_id, added_by) values ($1, 'Sneaky link', $2, $3)`, [hid, pidC, A])
+ok("An idea can't link another household's food place", !!r.error, r.error)
+r = await as(B, `insert into date_ideas (household_id, title, cost_level, added_by) values ($1, 'Free picnic', 0, $2)`, [hid, B])
+ok('Free (cost 0) ideas are allowed', !r.error, r.error)
+r = await as(B, `insert into date_ideas (household_id, title, duration, added_by) values ($1, 'Bad', 'fortnight', $2)`, [hid, B])
+ok('Unknown duration is rejected', !!r.error, r.error)
+r = await as(B, `insert into date_ideas (household_id, title, link, added_by) values ($1, 'Bad link', 'javascript:alert(1)', $2)`, [hid, B])
+ok('Non-http links are rejected', !!r.error, r.error)
+r = await as(C, `select id from date_ideas`)
+ok("C cannot see A's ideas", r.rows.length === 0, r.error)
+r = await as(C, `insert into date_ideas (household_id, title, added_by) values ($1, 'Intruder', $2)`, [hid, C])
+ok("C cannot add ideas to A's household", !!r.error, r.error)
+r = await as(B, `insert into date_completions (household_id, idea_id, done_on, added_by) values ($1, $2, null, $3)`, [hid, iid, B])
+ok('B marks an idea done (no date)', !r.error, r.error)
+r = await as(A, `insert into date_ratings (household_id, idea_id, user_id, tier, photos) values ($1, $2, $3, 'A', $4)`, [hid, iid, A, [`${hid}/${A}/d1.jpg`]])
+ok('A rates a date with a photo', !r.error, r.error)
+r = await as(B, `insert into date_ratings (household_id, idea_id, user_id, tier, photos) values ($1, $2, $3, 'B', $4)`, [hid, iid, B, [`${hid}/${A}/d1.jpg`]])
+ok("B cannot attach A's photo to their date rating", /own folder/.test(r.error ?? ''), r.error)
+r = await as(B, `update date_ratings set tier = 'D' where user_id = '${A}' returning *`)
+ok("B cannot change A's date rating", r.rows.length === 0)
+r = await as(A, `insert into storage.objects (bucket_id, name) values ('date-photos', $1)`, [`${hid}/${A}/d1.jpg`])
+ok('A uploads a date photo into own folder', !r.error, r.error)
+r = await as(C, `select name from storage.objects where bucket_id = 'date-photos'`)
+ok("C sees none of A's date photos", r.rows.length === 0, r.error)
+r = await as(A, `delete from food_places where id = $1`, [placeForDate])
+r = await as(A, `select food_place_id from date_ideas where id = $1`, [iid])
+ok('Deleting the food place keeps the idea and clears the link', r.rows.length === 1 && r.rows[0].food_place_id === null, r.error)
+r = await as(B, `delete from date_ideas where id = $1 returning id`, [iid])
+ok('B deletes the idea (cascades completions and ratings)', r.rows.length === 1, r.error)
+r = await as(A, `select count(*)::int n from date_ratings`)
+ok('Date ratings went with the idea', r.rows[0]?.n === 0)
+
 // --- anonymous
 await db.exec(`reset role; select set_config('request.jwt.claim.sub', '', false); set role anon;`)
 try {
@@ -256,7 +294,7 @@ try {
 await db.exec('reset role')
 
 r = await db.query(`select count(*)::int n from pg_publication_tables where pubname = 'supabase_realtime'`)
-ok('Realtime publication includes the 8 tables', r.rows[0].n === 8)
+ok('Realtime publication includes the 11 tables', r.rows[0].n === 11)
 
 console.log(`\n${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)

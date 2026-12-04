@@ -129,3 +129,54 @@ export interface FoodData {
   visits: FoodVisit[]
   ratings: FoodRating[]
 }
+
+/** Private Storage buckets for people's own photos. */
+export type PhotoBucket = 'food-photos' | 'date-photos'
+
+/* ---------------------------------------------------------------------------
+ * Date ideas
+ * ------------------------------------------------------------------------- */
+
+export type DateDuration = 'short' | 'evening' | 'day' | 'weekend'
+
+export interface DateIdeaInput {
+  title: string
+  notes: string | null
+  category: string | null
+  costLevel: number | null // 0 = free, 1–3
+  duration: DateDuration | null
+  link: string | null
+  /** One of the household's food places ("dinner at X"). */
+  foodPlaceId: string | null
+}
+
+export interface DateIdea extends DateIdeaInput {
+  id: string
+  addedBy: string | null
+  createdAt: string
+}
+
+/** One time we did it. An idea with none is still "in the jar". */
+export interface DateCompletion {
+  id: string
+  ideaId: string
+  doneOn: string | null // YYYY-MM-DD; null = done, date not remembered
+  addedBy: string | null
+  createdAt: string
+}
+
+export interface DateRating {
+  id: string
+  ideaId: string
+  userId: string
+  tier: Tier
+  review: string | null
+  photos: string[]
+  updatedAt: string
+}
+
+export interface DateData {
+  ideas: DateIdea[]
+  completions: DateCompletion[]
+  ratings: DateRating[]
+}

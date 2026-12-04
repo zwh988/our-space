@@ -1,10 +1,9 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createContext, useContext, useMemo, type ReactNode } from 'react'
 import { backend } from '../data/backend'
 import type { FoodData, FoodPlace, FoodPlaceInput, FoodRating, FoodVisit, Tier } from '../lib/types'
-import { compareWatchedDesc, errorMessage } from '../lib/format'
+import { compareWatchedDesc } from '../lib/format'
 import { useSession } from './Session'
-import { useOnline } from './useOnline'
-import { useToast } from './Toasts'
+import { savePhotoRating, useHouseholdData } from './householdData'
 
 /** Food places state: the same offline cache / live sync / refused-offline writes as the movie collection. */
 interface FoodState {
@@ -36,75 +35,18 @@ interface FoodState {
 
 const EMPTY: FoodData = { places: [], visits: [], ratings: [] }
 const Ctx = createContext<FoodState | null>(null)
-const cacheKey = (hid: string) => `our-space-food-${hid}`
+const BUCKET = 'food-photos' as const
 
 export function FoodProvider({ children }: { children: ReactNode }) {
   const { membership, user } = useSession()
   const hid = membership?.household.id ?? null
-  const online = useOnline()
-  const toast = useToast()
-  const [data, setData] = useState<FoodData>(EMPTY)
-  const [loaded, setLoaded] = useState(false)
-  const [loadError, setLoadError] = useState<string | null>(null)
-  const inflight = useRef(0)
-
-  useEffect(() => {
-    if (!hid) return
-    try {
-      const raw = localStorage.getItem(cacheKey(hid))
-      if (raw) {
-        setData(JSON.parse(raw) as FoodData)
-        setLoaded(true)
-      }
-    } catch {
-      /* ignore broken cache */
-    }
-  }, [hid])
-
-  const refresh = useCallback(async () => {
-    if (!hid) return
-    const ticket = ++inflight.current
-    try {
-      const fresh = await backend.loadFood(hid)
-      if (ticket !== inflight.current) return
-      setData(fresh)
-      setLoaded(true)
-      setLoadError(null)
-      try {
-        localStorage.setItem(cacheKey(hid), JSON.stringify(fresh))
-      } catch {
-        /* cache is a convenience */
-      }
-    } catch (e) {
-      if (ticket !== inflight.current) return
-      setLoadError(errorMessage(e))
-    }
-  }, [hid])
-
-  useEffect(() => {
-    if (online) void refresh()
-  }, [online, refresh])
-
-  useEffect(() => {
-    const onVisible = () => {
-      if (document.visibilityState === 'visible' && navigator.onLine) void refresh()
-    }
-    document.addEventListener('visibilitychange', onVisible)
-    return () => document.removeEventListener('visibilitychange', onVisible)
-  }, [refresh])
-
-  useEffect(() => {
-    if (!hid) return
-    let t: ReturnType<typeof setTimeout> | undefined
-    const off = backend.subscribeFood(hid, () => {
-      clearTimeout(t)
-      t = setTimeout(() => void refresh(), 250)
-    })
-    return () => {
-      clearTimeout(t)
-      off()
-    }
-  }, [hid, refresh])
+  const { data, loaded, online, loadError, refresh, write } = useHouseholdData<FoodData>({
+    hid,
+    cachePrefix: 'our-space-food-',
+    empty: EMPTY,
+    load: backend.loadFood,
+    subscribe: backend.subscribeFood,
+  })
 
   const index = useMemo(() => {
     const byId = new Map(data.places.map((p) => [p.id, p]))
@@ -117,26 +59,6 @@ export function FoodProvider({ children }: { children: ReactNode }) {
     return { byId, byGoogle, visits, ratings }
   }, [data])
 
-  const write = useCallback(
-    async <T,>(fn: () => Promise<T>, success?: string): Promise<{ ok: true; value: T } | { ok: false }> => {
-      if (!navigator.onLine) {
-        toast.error('You’re offline. Changes need a connection — try again once you’re back online.')
-        return { ok: false }
-      }
-      if (!hid) return { ok: false }
-      try {
-        const value = await fn()
-        await refresh()
-        if (success) toast.ok(success)
-        return { ok: true, value }
-      } catch (e) {
-        toast.error(errorMessage(e))
-        void refresh()
-        return { ok: false }
-      }
-    },
-    [hid, refresh, toast],
-  )
   const ok = (r: { ok: boolean }) => r.ok
 
   const value: FoodState = {
@@ -161,7 +83,7 @@ export function FoodProvider({ children }: { children: ReactNode }) {
           // Remove both people's review photos along with the place.
           const photos = (index.ratings.get(place.id) ?? []).flatMap((r) => r.photos)
           await backend.deletePlace(place.id)
-          await backend.deleteFoodPhotos(photos).catch(() => undefined)
+          await backend.deletePhotos(BUCKET, photos).catch(() => undefined)
         }, `Removed “${place.name}”`),
       ),
     logVisit: async (id, d) => ok(await write(() => backend.logVisit(hid!, id, d), 'Visit saved')),
@@ -169,26 +91,25 @@ export function FoodProvider({ children }: { children: ReactNode }) {
     deleteVisit: async (id) => ok(await write(() => backend.deleteVisit(id), 'Visit removed')),
     saveRating: async (placeId, tier, review, keep, fresh) =>
       ok(
-        await write(async () => {
-          const before = (index.ratings.get(placeId) ?? []).find((r) => r.userId === user?.id)?.photos ?? []
-          const uploaded: string[] = []
-          try {
-            for (const blob of fresh) uploaded.push(await backend.uploadFoodPhoto(hid!, blob))
-            await backend.saveFoodRating(hid!, placeId, tier, review, [...keep, ...uploaded])
-          } catch (e) {
-            await backend.deleteFoodPhotos(uploaded).catch(() => undefined) // don't leave orphans behind
-            throw e
-          }
-          const dropped = before.filter((p) => !keep.includes(p))
-          await backend.deleteFoodPhotos(dropped).catch(() => undefined)
-        }, 'Rating saved'),
+        await write(
+          () =>
+            savePhotoRating({
+              bucket: BUCKET,
+              hid: hid!,
+              before: (index.ratings.get(placeId) ?? []).find((r) => r.userId === user?.id)?.photos ?? [],
+              keep,
+              fresh,
+              save: (photos) => backend.saveFoodRating(hid!, placeId, tier, review, photos),
+            }),
+          'Rating saved',
+        ),
       ),
     deleteRating: async (placeId) =>
       ok(
         await write(async () => {
           const photos = (index.ratings.get(placeId) ?? []).find((r) => r.userId === user?.id)?.photos ?? []
           await backend.deleteFoodRating(placeId)
-          await backend.deleteFoodPhotos(photos).catch(() => undefined)
+          await backend.deletePhotos(BUCKET, photos).catch(() => undefined)
         }, 'Rating cleared'),
       ),
   }

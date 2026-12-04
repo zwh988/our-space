@@ -39,6 +39,7 @@ These are shown in empty lists, errors and page headers, at about 160×120 on sc
 | `dice.png` | 480×360 | Random picker with nothing to pick from |
 | `cloud.png` | 480×360 | Offline, or a search or detail that failed to load |
 | `bowl.png` | 480×360 | Food places header, empty lists, places with no photo |
+| `jar.png` | 480×360 | Date ideas header, empty lists, the top of every idea's detail |
 | `clapper.png` | 360×300 | Watch page header (top right) |
 
 Leave some empty space around the drawing. The current art keeps a soft shadow ellipse at the bottom; that's optional.

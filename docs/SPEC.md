@@ -11,6 +11,7 @@ Revision history
 - v1.1 (2026-12-04) — added §13 Primary device support and §14 Hosting, portability and future self-hosting.
 - v1.2 (2026-12-04) — neutral colour palette for now; watched history supports logging past viewings, with an optional date.
 - v1.3 (2026-12-04) — Food places module (Google Maps search and live details; review photos).
+- v1.4 (2026-12-04) — Date ideas module (idea jar, done dates with ratings and photos, optional link to a food place).
 
 ---
 
@@ -65,13 +66,20 @@ Works like Movies, with no episode tracking (decided 2026-12-04: only whether yo
 - **Lists:** filters by cuisine, area, price, who added it, and "needs my rating"; sort by added date, name, price, last visit or either person's tier; a random "Where should we eat?" picker.
 - Google's terms allow storing only the place ID; everything else from Google is fetched live and not kept. Our own fields, visits, ratings and photos are stored and work offline (photos need a connection the first time).
 
+### Date ideas (added 2026-12-04)
+
+- **The jar:** ideas either of you adds, each with a title and optional category (suggestions: Outdoors, At home, Food & drink, Culture, Adventure, Cosy, or your own), cost (Free, $, $$, $$$), time needed (an hour or two, an evening, a whole day, a weekend), a web link, notes, and optionally one of your Food places.
+- **In the jar / Done:** an idea stays in the jar until you mark it done. Like visits, repeats are allowed and the date is optional. You can mark an idea as already done when adding it. There's no scheduling for a specific day (that belongs to the future Calendar).
+- **Ratings:** once done, one S–D tier, optional review and up to 4 of your own photos per person.
+- **Lists:** jar filters by category, cost, time and who added it; Done filters by category and "needs my rating"; sorts by added date, title, cost, time, last done or either person's tier. A "Pick from the jar" picker, also on Home as "Date night?".
+- No starter ideas are preloaded.
+
 ### Future modules: placeholders only
 
 Visible in navigation / module overview with a consistent "planned" treatment and a short description; no half-built database tables.
 
 | Module | Intended functionality |
 |---|---|
-| Date ideas | Save, organise, mark completed |
 | Calendar | Shared events and reminders |
 | Tasks | Shared to-dos and household reminders |
 | Expenses | Spending, payer, splitting, balances |
@@ -91,7 +99,7 @@ Conventional app navigation (no virtual-house navigation):
 
 1. **Home** — overview, recent movies, shortcuts, upcoming features.
 2. **Watch** — a Movies / Series switch, then Discover · Watchlist · Watched (Finished for series).
-3. **Explore** — Food places (live); future date ideas and memories.
+3. **Explore** — Food places and Date ideas (live); future memories.
 4. **Plans** — future calendar and tasks.
 5. **Household** — future expenses, budgets, household management.
 

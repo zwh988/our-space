@@ -11,7 +11,9 @@ import { PixelAvatar } from './PixelAvatar'
 import { BowlArt } from './Illustrations'
 import { EditPlaceDialog } from './PlaceForm'
 import { FoodRatingCard } from './FoodRatingCard'
-import { PhotoViewer, priceLabel, useWhen, WhenPicker } from './FoodBits'
+import { priceLabel } from './FoodBits'
+import { PhotoViewer } from './Photos'
+import { useWhen, WhenPicker } from './WhenPicker'
 
 /** How many of Google's photos to show. Each is a billed request, so keep it small. */
 const GOOGLE_PHOTOS = 5
@@ -392,7 +394,7 @@ function VisitDialog({ open, onClose, place }: { open: boolean; onClose(): void;
   return (
     <Dialog open={open} onClose={onClose} title="When did you go?" className="dialog-small">
       <p className="dialog-text">“{place.name}” goes into your Visited list.</p>
-      <WhenPicker w={when} />
+      <WhenPicker w={when} label="Visited on" />
       <div className="row-end">
         <button className="btn ghost" onClick={onClose}>
           Cancel

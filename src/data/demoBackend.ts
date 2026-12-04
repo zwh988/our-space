@@ -1,4 +1,4 @@
-import type { Collection, FoodData, FoodPlace, FoodRating, Membership, Movie, MovieMeta, Rating, SessionUser, WatchedRecord, WatchlistEntry } from '../lib/types'
+import type { Collection, DateData, DateIdea, DateRating, FoodData, FoodPlace, FoodRating, Membership, Movie, MovieMeta, Rating, SessionUser, WatchedRecord, WatchlistEntry } from '../lib/types'
 import type { Backend } from './backend'
 import { DEMO_CATALOGUE, DEMO_SERIES } from './demoCatalogue'
 import { withKind } from '../lib/media'
@@ -169,6 +169,79 @@ function loadFoodDb(): FoodData {
 function saveFoodDb(db: FoodData) {
   try {
     localStorage.setItem(FOOD_KEY, JSON.stringify(db))
+  } catch {
+    throw new Error('The demo’s browser storage is full. Remove some photos or reset the demo data.')
+  }
+}
+
+/* ---- Date ideas ---- */
+
+const DATES_KEY = 'our-space-demo-dates-v1'
+
+function seedDates(): DateData {
+  const [a, s] = DEMO_USERS.map((u) => u.id)
+  const placeId = (name: string) => loadFoodDb().places.find((p) => p.name === name)?.id ?? null
+  const idea = (p: Partial<DateIdea> & Pick<DateIdea, 'title'>, by: string, ago: number): DateIdea => ({
+    id: uuid(),
+    notes: null,
+    category: null,
+    costLevel: null,
+    duration: null,
+    link: null,
+    foodPlaceId: null,
+    addedBy: by,
+    createdAt: daysAgo(ago),
+    ...p,
+  })
+  const picnic = idea({ title: 'Sunset picnic at the lake', category: 'Outdoors', costLevel: 0, duration: 'evening', notes: 'Bring the striped blanket and the speaker.' }, s, 30)
+  const pottery = idea({ title: 'Pottery class for two', category: 'Culture', costLevel: 2, duration: 'evening', link: 'https://example.com/pottery' }, a, 25)
+  const fort = idea({ title: 'Blanket fort movie marathon', category: 'At home', costLevel: 0, duration: 'evening' }, a, 18)
+  const hike = idea({ title: 'Ridge trail hike + bakery breakfast', category: 'Outdoors', costLevel: 1, duration: 'day', foodPlaceId: placeId('Crumb & Co.') }, s, 14)
+  const tapas = idea({ title: 'Tapas and the jazz bar after', category: 'Food & drink', costLevel: 3, duration: 'evening', foodPlaceId: placeId('Casa Azul Tapas') }, a, 6)
+  const stars = idea({ title: 'Stargazing drive out of town', category: 'Adventure', costLevel: 1, duration: 'evening', notes: 'Check the moon phase first.' }, s, 4)
+  const cabin = idea({ title: 'Cabin weekend', category: 'Cosy', costLevel: 3, duration: 'weekend' }, s, 2)
+  const cook = idea({ title: 'Cook a dish from a country neither of us has been to', category: 'At home', costLevel: 1, duration: 'short' }, a, 1)
+  const r = (ideaId: string, userId: string, tier: DateRating['tier'], review: string | null, ago: number): DateRating => ({
+    id: uuid(),
+    ideaId,
+    userId,
+    tier,
+    review,
+    photos: [],
+    updatedAt: daysAgo(ago),
+  })
+  return {
+    ideas: [picnic, pottery, fort, hike, tapas, stars, cabin, cook],
+    completions: [
+      { id: uuid(), ideaId: picnic.id, doneOn: dateAgo(21), addedBy: s, createdAt: daysAgo(21) },
+      { id: uuid(), ideaId: fort.id, doneOn: dateAgo(16), addedBy: a, createdAt: daysAgo(16) },
+      { id: uuid(), ideaId: fort.id, doneOn: dateAgo(3), addedBy: s, createdAt: daysAgo(3) },
+      { id: uuid(), ideaId: pottery.id, doneOn: null, addedBy: a, createdAt: daysAgo(10) },
+    ],
+    ratings: [
+      r(picnic.id, s, 'S', 'Ducks stole a grape. Best evening in ages.', 20),
+      r(picnic.id, a, 'A', null, 20),
+      r(fort.id, a, 'A', 'The fort collapsed twice, ten out of ten.', 15),
+      r(pottery.id, s, 'B', 'My bowl is a plate now.', 9),
+    ],
+  }
+}
+
+function loadDatesDb(): DateData {
+  try {
+    const raw = localStorage.getItem(DATES_KEY)
+    if (raw) return JSON.parse(raw) as DateData
+  } catch {
+    /* fall through to a fresh seed */
+  }
+  const db = seedDates()
+  saveDatesDb(db)
+  return db
+}
+
+function saveDatesDb(db: DateData) {
+  try {
+    localStorage.setItem(DATES_KEY, JSON.stringify(db))
   } catch {
     throw new Error('The demo’s browser storage is full. Remove some photos or reset the demo data.')
   }
@@ -384,8 +457,96 @@ export function createDemoBackend(): Backend {
       saveFoodDb(db)
     },
 
+    subscribeFood(_hid, onChange) {
+      const onStorage = (e: StorageEvent) => {
+        if (e.key === FOOD_KEY) onChange()
+      }
+      window.addEventListener('storage', onStorage)
+      return () => window.removeEventListener('storage', onStorage)
+    },
+
+    async loadDates() {
+      await wait()
+      return loadDatesDb()
+    },
+
+    async addIdea(_hid, input) {
+      await wait()
+      const db = loadDatesDb()
+      const idea: DateIdea = { ...input, id: uuid(), addedBy: me(), createdAt: new Date().toISOString() }
+      db.ideas.push(idea)
+      saveDatesDb(db)
+      return idea.id
+    },
+
+    async updateIdea(ideaId, input) {
+      await wait()
+      const db = loadDatesDb()
+      const i = db.ideas.find((x) => x.id === ideaId)
+      if (i) Object.assign(i, input)
+      saveDatesDb(db)
+    },
+
+    async deleteIdea(ideaId) {
+      await wait()
+      const db = loadDatesDb()
+      db.ideas = db.ideas.filter((i) => i.id !== ideaId)
+      db.completions = db.completions.filter((c) => c.ideaId !== ideaId)
+      db.ratings = db.ratings.filter((r) => r.ideaId !== ideaId)
+      saveDatesDb(db)
+    },
+
+    async logDate(_hid, ideaId, doneOn) {
+      await wait()
+      const db = loadDatesDb()
+      db.completions.push({ id: uuid(), ideaId, doneOn, addedBy: me(), createdAt: new Date().toISOString() })
+      saveDatesDb(db)
+    },
+
+    async updateDateDone(completionId, doneOn) {
+      await wait()
+      const db = loadDatesDb()
+      const c = db.completions.find((x) => x.id === completionId)
+      if (c) c.doneOn = doneOn
+      saveDatesDb(db)
+    },
+
+    async deleteDateDone(completionId) {
+      await wait()
+      const db = loadDatesDb()
+      db.completions = db.completions.filter((c) => c.id !== completionId)
+      saveDatesDb(db)
+    },
+
+    async saveDateRating(_hid, ideaId, tier, review, photos) {
+      await wait()
+      const db = loadDatesDb()
+      const uid = me()
+      const now = new Date().toISOString()
+      const existing = db.ratings.find((r) => r.ideaId === ideaId && r.userId === uid)
+      if (existing) Object.assign(existing, { tier, review, photos, updatedAt: now })
+      else db.ratings.push({ id: uuid(), ideaId, userId: uid, tier, review, photos, updatedAt: now })
+      saveDatesDb(db)
+    },
+
+    async deleteDateRating(ideaId) {
+      await wait()
+      const db = loadDatesDb()
+      const uid = me()
+      db.ratings = db.ratings.filter((r) => !(r.ideaId === ideaId && r.userId === uid))
+      saveDatesDb(db)
+    },
+
+    subscribeDates(_hid, onChange) {
+      const onStorage = (e: StorageEvent) => {
+        if (e.key === DATES_KEY) onChange()
+      }
+      window.addEventListener('storage', onStorage)
+      return () => window.removeEventListener('storage', onStorage)
+    },
+
     // Demo photos are stored inline as data URLs; the "path" is the image itself.
-    async uploadFoodPhoto(_hid, photo) {
+    async uploadPhoto(_bucket, _hid, photo) {
       await wait()
       return await new Promise<string>((resolve, reject) => {
         const fr = new FileReader()
@@ -395,20 +556,12 @@ export function createDemoBackend(): Backend {
       })
     },
 
-    async foodPhotoUrl(path) {
+    async photoUrl(_bucket, path) {
       return path
     },
 
-    async deleteFoodPhotos() {
+    async deletePhotos() {
       /* inline photos disappear with the rating */
-    },
-
-    subscribeFood(_hid, onChange) {
-      const onStorage = (e: StorageEvent) => {
-        if (e.key === FOOD_KEY) onChange()
-      }
-      window.addEventListener('storage', onStorage)
-      return () => window.removeEventListener('storage', onStorage)
     },
 
     async authHeaders() {
@@ -429,4 +582,5 @@ export function createDemoBackend(): Backend {
 export function resetDemo() {
   localStorage.removeItem(KEY)
   localStorage.removeItem(FOOD_KEY)
+  localStorage.removeItem(DATES_KEY)
 }

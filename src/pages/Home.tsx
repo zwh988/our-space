@@ -1,13 +1,16 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowRight, Bookmark, Dices, Eye, Film, Search, Star, Tv, UtensilsCrossed } from 'lucide-react'
+import { ArrowRight, Bookmark, Dices, Eye, Film, Heart as HeartIcon, Search, Star, Tv, UtensilsCrossed } from 'lucide-react'
 import type { Movie } from '../lib/types'
 import { useCollection } from '../state/Collection'
 import { useFood } from '../state/Food'
+import { useDates } from '../state/Dates'
 import { useSession } from '../state/Session'
 import { MovieCard } from '../components/MovieCard'
 import { PixelAvatar } from '../components/PixelAvatar'
 import { RandomPicker } from '../components/RandomPicker'
+import { ShufflePicker } from '../components/ShufflePicker'
+import { ideaMeta } from '../lib/dates'
 import { Heart, PixelStar, Sparkle, Tape } from '../components/Decor'
 import { MODULES } from '../lib/modules'
 import { KIND } from '../lib/media'
@@ -21,9 +24,11 @@ function greeting() {
 export function Home() {
   const c = useCollection()
   const food = useFood()
+  const dates = useDates()
   const { me, partner, membership, user } = useSession()
   const nav = useNavigate()
   const [picker, setPicker] = useState(false)
+  const [datePicker, setDatePicker] = useState(false)
   const openMovie = (m: Movie, tab = 'watchlist') => nav(`/${KIND[m.kind].path}/${tab}?m=${m.tmdbId}`)
 
   const watchlist = useMemo(
@@ -70,7 +75,20 @@ export function Home() {
           go: () => nav(`/explore/food/visited?p=${p.id}`),
         }
       }),
+    ...dates.data.ideas
+      .filter((i) => dates.completions(i.id).length > 0 && !dates.ratings(i.id).some((r) => r.userId === user?.id))
+      .map((i) => {
+        const d = dates.completions(i.id)[0].doneOn
+        return {
+          key: i.id,
+          title: i.title,
+          date: d,
+          sub: d ? `Date · ${formatDate(d, { day: 'numeric', month: 'short' })}` : 'Date',
+          go: () => nav(`/explore/dates/done?d=${i.id}`),
+        }
+      }),
   ].sort((a, b) => compareWatchedDesc(a.date, b.date))
+  const jar = dates.data.ideas.filter((i) => dates.completions(i.id).length === 0)
   const watchedCount = recentWatched.length
   const ratedCount = c.data.ratings.filter((r) => r.userId === user?.id).length
 
@@ -127,6 +145,19 @@ export function Home() {
             </button>
             <Link to="/movies/discover" className="btn">
               <Search size={18} aria-hidden /> Find movies
+            </Link>
+          </div>
+        </section>
+
+        <section className="card tonight date-night">
+          <h2>Date night?</h2>
+          <p className="muted">{jar.length ? `${jar.length} ${jar.length === 1 ? 'idea' : 'ideas'} in the jar. Pull one out.` : 'The jar is empty. Add a few ideas to pick from.'}</p>
+          <div className="row-wrap">
+            <button className="btn primary" onClick={() => setDatePicker(true)} disabled={jar.length === 0}>
+              <Dices size={18} aria-hidden /> Pick from the jar
+            </button>
+            <Link to="/explore/dates" className="btn">
+              <HeartIcon size={18} aria-hidden /> Date ideas
             </Link>
           </div>
         </section>
@@ -216,6 +247,15 @@ export function Home() {
                 <small>Ready</small>
               </span>
             </Link>
+            <Link to="/explore/dates" className="module-tile live">
+              <span className="module-icon" style={{ background: 'var(--pink-soft)' }}>
+                <HeartIcon size={20} aria-hidden />
+              </span>
+              <span>
+                <strong>Date ideas</strong>
+                <small>Ready</small>
+              </span>
+            </Link>
             {Object.values(MODULES).map((m) => {
               const Icon = m.icon
               return (
@@ -235,6 +275,16 @@ export function Home() {
       </div>
 
       <RandomPicker open={picker} onClose={() => setPicker(false)} movies={movieWatchlist} onOpenMovie={(id) => nav(`/movies/watchlist?m=${id}`)} scopeNote={`Picking from all ${movieWatchlist.length} movies on the watchlist`} />
+      <ShufflePicker
+        open={datePicker}
+        onClose={() => setDatePicker(false)}
+        items={jar.map((i) => ({ id: i.id, title: i.title, sub: ideaMeta(i) }))}
+        onChoose={(id) => nav(`/explore/dates/jar?d=${id}`)}
+        title="Tonight’s date is…"
+        scopeNote={`Picking from all ${jar.length} ideas in the jar`}
+        chooseLabel="Let’s do this"
+        emptyText="The jar is empty — add an idea first."
+      />
     </div>
   )
 }

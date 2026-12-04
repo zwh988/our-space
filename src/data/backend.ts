@@ -1,5 +1,5 @@
 import { DEMO_MODE } from '../lib/config'
-import type { Collection, FoodData, FoodPlaceInput, Membership, MovieMeta, SessionUser, Tier } from '../lib/types'
+import type { Collection, DateData, DateIdeaInput, FoodData, FoodPlaceInput, Membership, MovieMeta, PhotoBucket, SessionUser, Tier } from '../lib/types'
 import { createDemoBackend } from './demoBackend'
 import { createSupabaseBackend } from './supabaseBackend'
 
@@ -44,12 +44,25 @@ export interface Backend {
   deleteVisit(visitId: string): Promise<void>
   saveFoodRating(householdId: string, placeId: string, tier: Tier, review: string | null, photos: string[]): Promise<void>
   deleteFoodRating(placeId: string): Promise<void>
-  /** Stores one (already compressed) review photo; returns its storage path. */
-  uploadFoodPhoto(householdId: string, photo: Blob): Promise<string>
-  /** A URL the browser can show for a stored photo (short-lived for private storage). */
-  foodPhotoUrl(path: string): Promise<string>
-  deleteFoodPhotos(paths: string[]): Promise<void>
   subscribeFood(householdId: string, onChange: () => void): () => void
+
+  loadDates(householdId: string): Promise<DateData>
+  /** Returns the new idea's id. */
+  addIdea(householdId: string, input: DateIdeaInput): Promise<string>
+  updateIdea(ideaId: string, input: DateIdeaInput): Promise<void>
+  deleteIdea(ideaId: string): Promise<void>
+  logDate(householdId: string, ideaId: string, doneOn: string | null): Promise<void>
+  updateDateDone(completionId: string, doneOn: string | null): Promise<void>
+  deleteDateDone(completionId: string): Promise<void>
+  saveDateRating(householdId: string, ideaId: string, tier: Tier, review: string | null, photos: string[]): Promise<void>
+  deleteDateRating(ideaId: string): Promise<void>
+  subscribeDates(householdId: string, onChange: () => void): () => void
+
+  /** Stores one (already compressed) photo of mine; returns its storage path. */
+  uploadPhoto(bucket: PhotoBucket, householdId: string, photo: Blob): Promise<string>
+  /** A URL the browser can show for a stored photo (short-lived for private storage). */
+  photoUrl(bucket: PhotoBucket, path: string): Promise<string>
+  deletePhotos(bucket: PhotoBucket, paths: string[]): Promise<void>
 
   /** Headers that authenticate the signed-in user to our own server endpoints (e.g. the TMDB proxy). */
   authHeaders(): Promise<Record<string, string>>
