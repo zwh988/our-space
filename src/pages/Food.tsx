@@ -1,11 +1,13 @@
 import { useMemo, useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
-import { Bookmark, CalendarCheck, Dices, Plus, SlidersHorizontal } from 'lucide-react'
+import { Bookmark, CalendarCheck, Plus } from 'lucide-react'
 import type { FoodPlace, FoodVisit } from '../lib/types'
-import { TIER_ORDER } from '../lib/tiers'
+import { compareTiers } from '../lib/tiers'
 import { compareWatchedDesc, formatDate } from '../lib/format'
 import { useFood } from '../state/Food'
 import { useSession } from '../state/Session'
+import { googlePlacesEnabled } from '../lib/places'
+import { AddedByFilter, ListToolbar, NeedsMyRatingFilter, ResultCount } from '../components/ListToolbar'
 import { usePlaceDetail, useQueryState } from '../state/useParams'
 import { FoodDetail } from '../components/FoodDetail'
 import { AddPlaceDialog } from '../components/PlaceForm'
@@ -24,18 +26,18 @@ export function FoodLayout() {
   const visited = new Set(food.data.visits.map((v) => v.placeId))
   const toTry = food.data.places.filter((p) => !visited.has(p.id)).length
   return (
-    <div className={`movies food ${placeId ? 'has-detail' : ''}`}>
-      <div className="movies-list">
-        <header className="movies-head">
-          <div className="movies-head-text">
+    <div className={`list-detail ${placeId ? 'has-detail' : ''}`}>
+      <div className="list-pane">
+        <header className="section-head">
+          <div className="section-head-text">
             <h1>Food places</h1>
             <p className="page-lead">Places to try, and how the ones you tried went.</p>
           </div>
-          <div className="movies-head-art">
+          <div className="section-head-art">
             <BowlArt />
           </div>
         </header>
-        <div className="food-subnav-row">
+        <div className="subnav-row">
           <nav className="subnav" aria-label="Food places">
             <NavLink to="/explore/food/to-try" className="subnav-item">
               <Bookmark size={18} aria-hidden /> To try <span className="count">{toTry}</span>
@@ -44,7 +46,7 @@ export function FoodLayout() {
               <CalendarCheck size={18} aria-hidden /> Visited <span className="count">{visited.size}</span>
             </NavLink>
           </nav>
-          <button className="btn primary add-place-btn" onClick={() => setAdding(true)} disabled={!food.online}>
+          <button className="btn primary add-btn" onClick={() => setAdding(true)} disabled={!food.online}>
             <Plus size={18} aria-hidden /> Add a place
           </button>
         </div>
@@ -70,7 +72,7 @@ interface Row {
 
 export function FoodList({ tab }: { tab: 'to-try' | 'visited' }) {
   const food = useFood()
-  const { me, partner, memberById, user } = useSession()
+  const { partner, memberById, user } = useSession()
   const { open } = usePlaceDetail()
   const isVisited = tab === 'visited'
   const sorts: Record<string, string> = isVisited ? VISITED_SORTS : TO_TRY_SORTS
@@ -80,12 +82,11 @@ export function FoodList({ tab }: { tab: 'to-try' | 'visited' }) {
   const [price, setPrice] = useQueryState('price')
   const [who, setWho] = useQueryState('by')
   const [needs, setNeeds] = useQueryState('needs')
-  const [showFilters, setShowFilters] = useState(false)
   const [picker, setPicker] = useState(false)
 
   const rows: Row[] = useMemo(
     () => food.data.places.map((p) => ({ p, visits: food.visits(p.id) })).filter((r) => (r.visits.length > 0) === isVisited),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the context lookups used here are derived from the data listed; the context object itself is new on every render
     [food.data, isVisited],
   )
   const cuisines = useMemo(() => [...new Set(rows.map((r) => r.p.cuisine).filter(Boolean))].sort() as string[], [rows])
@@ -102,8 +103,6 @@ export function FoodList({ tab }: { tab: 'to-try' | 'visited' }) {
         (!who || p.addedBy === who) &&
         (!needs || !myTier(p.id)),
     )
-    // Tiers sort by their order (S first); unrated last. They are never turned into numbers to average.
-    const byTier = (t?: string) => (t ? TIER_ORDER[t as keyof typeof TIER_ORDER] : 99)
     out.sort((a, b) => {
       switch (sort) {
         case 'old':
@@ -115,15 +114,15 @@ export function FoodList({ tab }: { tab: 'to-try' | 'visited' }) {
         case 'recent':
           return compareWatchedDesc(a.visits[0]?.visitedOn ?? null, b.visits[0]?.visitedOn ?? null) || b.visits[0].createdAt.localeCompare(a.visits[0].createdAt)
         case 'mine':
-          return byTier(myTier(a.p.id)) - byTier(myTier(b.p.id)) || a.p.name.localeCompare(b.p.name)
+          return compareTiers(myTier(a.p.id), myTier(b.p.id)) || a.p.name.localeCompare(b.p.name)
         case 'partner':
-          return byTier(partnerTier(a.p.id)) - byTier(partnerTier(b.p.id)) || a.p.name.localeCompare(b.p.name)
+          return compareTiers(partnerTier(a.p.id), partnerTier(b.p.id)) || a.p.name.localeCompare(b.p.name)
         default:
           return b.p.createdAt.localeCompare(a.p.createdAt)
       }
     })
     return out
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the context lookups used here are derived from the data listed; the context object itself is new on every render
   }, [rows, cuisine, area, price, who, needs, sort, food.data])
 
   const activeFilters = [cuisine, area, price, who, needs].filter(Boolean).length
@@ -144,91 +143,53 @@ export function FoodList({ tab }: { tab: 'to-try' | 'visited' }) {
       </EmptyState>
     ) : (
       <EmptyState art={<BowlArt />} title="No places to try yet">
-        Search Google Maps for a place either of you wants to try. It shows up here for both of you.
+        {googlePlacesEnabled ? 'Search Google Maps for a place' : 'Add a place'} either of you wants to try. It shows up here for both of you.
       </EmptyState>
     )
   }
 
   return (
     <section>
-      <div className="toolbar">
-        <button className="btn picker-btn" onClick={() => setPicker(true)}>
-          <Dices size={18} aria-hidden /> {isVisited ? 'Pick a favourite' : 'Where should we eat?'}
-        </button>
-        <span className="spacer" />
-        <label className="select-wrap">
-          <span className="sr-only">Sort</span>
-          <select value={sort} onChange={(e) => setSort(e.target.value)}>
-            {Object.entries(sorts)
-              .filter(([k]) => k !== 'partner' || partner)
-              .map(([k, v]) => (
-                <option key={k} value={k}>
-                  {v}
-                </option>
-              ))}
+      <ListToolbar
+        pickerLabel={isVisited ? 'Pick a favourite' : 'Where should we eat?'}
+        onPick={() => setPicker(true)}
+        sort={sort}
+        onSort={setSort}
+        sorts={sorts}
+        activeFilters={activeFilters}
+        onClearFilters={clearFilters}
+      >
+        <label className="field inline">
+          <span>Cuisine</span>
+          <select value={cuisine} onChange={(e) => setCuisine(e.target.value)}>
+            <option value="">Any cuisine</option>
+            {cuisines.map((c) => (
+              <option key={c}>{c}</option>
+            ))}
           </select>
         </label>
-        <button className={`btn icon-text ${showFilters || activeFilters ? 'on' : ''}`} onClick={() => setShowFilters((v) => !v)} aria-expanded={showFilters}>
-          <SlidersHorizontal size={18} aria-hidden /> <span className="hide-compact">Filters</span>
-          {activeFilters > 0 && <span className="count">{activeFilters}</span>}
-        </button>
-      </div>
+        <label className="field inline">
+          <span>Area</span>
+          <select value={area} onChange={(e) => setArea(e.target.value)}>
+            <option value="">Anywhere</option>
+            {areas.map((a) => (
+              <option key={a}>{a}</option>
+            ))}
+          </select>
+        </label>
+        <label className="field inline">
+          <span>Price</span>
+          <select value={price} onChange={(e) => setPrice(e.target.value)}>
+            <option value="">Any price</option>
+            <option value="1">$ only</option>
+            <option value="2">Up to $$</option>
+            <option value="3">Up to $$$</option>
+          </select>
+        </label>
+        {isVisited ? <NeedsMyRatingFilter value={needs} onChange={setNeeds} /> : <AddedByFilter value={who} onChange={setWho} />}
+      </ListToolbar>
 
-      {showFilters && (
-        <div className="filters">
-          <label className="field inline">
-            <span>Cuisine</span>
-            <select value={cuisine} onChange={(e) => setCuisine(e.target.value)}>
-              <option value="">Any cuisine</option>
-              {cuisines.map((c) => (
-                <option key={c}>{c}</option>
-              ))}
-            </select>
-          </label>
-          <label className="field inline">
-            <span>Area</span>
-            <select value={area} onChange={(e) => setArea(e.target.value)}>
-              <option value="">Anywhere</option>
-              {areas.map((a) => (
-                <option key={a}>{a}</option>
-              ))}
-            </select>
-          </label>
-          <label className="field inline">
-            <span>Price</span>
-            <select value={price} onChange={(e) => setPrice(e.target.value)}>
-              <option value="">Any price</option>
-              <option value="1">$ only</option>
-              <option value="2">Up to $$</option>
-              <option value="3">Up to $$$</option>
-            </select>
-          </label>
-          {isVisited ? (
-            <label className="check-row">
-              <input type="checkbox" checked={!!needs} onChange={(e) => setNeeds(e.target.checked ? '1' : '')} />
-              <span>Needs my rating</span>
-            </label>
-          ) : (
-            <label className="field inline">
-              <span>Added by</span>
-              <select value={who} onChange={(e) => setWho(e.target.value)}>
-                <option value="">Either of us</option>
-                {me && <option value={me.userId}>Me ({me.displayName})</option>}
-                {partner && <option value={partner.userId}>{partner.displayName}</option>}
-              </select>
-            </label>
-          )}
-          {activeFilters > 0 && (
-            <button className="btn ghost small" onClick={clearFilters}>
-              Clear filters
-            </button>
-          )}
-        </div>
-      )}
-
-      <p className="result-count">
-        {filtered.length === rows.length ? `${rows.length} ${rows.length === 1 ? 'place' : 'places'}` : `${filtered.length} of ${rows.length} places`}
-      </p>
+      <ResultCount shown={filtered.length} total={rows.length} one="place" many="places" />
 
       {filtered.length === 0 ? (
         <EmptyState art={<BowlArt />} title="No places match these filters" />

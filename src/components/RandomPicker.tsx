@@ -50,13 +50,13 @@ export function RandomPicker({ open, onClose, movies, onOpenMovie, scopeNote }: 
   }
 
   useEffect(() => {
+    // Opening the picker starts the shuffle animation (timers); `spin` reads the current list.
     if (open) spin()
-    else {
+    return () => {
       clearTimeout(timer.current)
       setSpinning(false)
     }
-    return () => clearTimeout(timer.current)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- run only when the picker opens or closes, not when the list changes
   }, [open])
 
   return (

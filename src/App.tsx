@@ -1,3 +1,4 @@
+import { lazy } from 'react'
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { SessionProvider, useSession } from './state/Session'
 import { CollectionProvider } from './state/Collection'
@@ -9,14 +10,19 @@ import { Loading } from './components/Illustrations'
 import { SignIn } from './pages/SignIn'
 import { Onboarding } from './pages/Onboarding'
 import { Home } from './pages/Home'
-import { MoviesLayout } from './pages/MoviesLayout'
-import { Discover } from './pages/Discover'
-import { Watchlist } from './pages/Watchlist'
-import { Watched } from './pages/Watched'
 import { SectionPage } from './pages/SectionPage'
-import { FoodLayout, FoodList } from './pages/Food'
-import { DateList, DatesLayout } from './pages/Dates'
-import { Settings } from './pages/Settings'
+
+// Each section loads when first opened, so the first screen only downloads Home and the shell.
+// AppShell wraps its <Outlet /> in <Suspense>, so the navigation stays put while a section loads.
+const MoviesLayout = lazy(() => import('./pages/MoviesLayout').then((m) => ({ default: m.MoviesLayout })))
+const Discover = lazy(() => import('./pages/Discover').then((m) => ({ default: m.Discover })))
+const Watchlist = lazy(() => import('./pages/Watchlist').then((m) => ({ default: m.Watchlist })))
+const Watched = lazy(() => import('./pages/Watched').then((m) => ({ default: m.Watched })))
+const FoodLayout = lazy(() => import('./pages/Food').then((m) => ({ default: m.FoodLayout })))
+const FoodList = lazy(() => import('./pages/Food').then((m) => ({ default: m.FoodList })))
+const DatesLayout = lazy(() => import('./pages/Dates').then((m) => ({ default: m.DatesLayout })))
+const DateList = lazy(() => import('./pages/Dates').then((m) => ({ default: m.DateList })))
+const Settings = lazy(() => import('./pages/Settings').then((m) => ({ default: m.Settings })))
 
 function Gate() {
   const { ready, user, membership, membershipError } = useSession()
@@ -30,7 +36,8 @@ function Gate() {
   if (!user) return <SignIn />
   if (!membership) return <Onboarding error={membershipError} />
   return (
-    <CollectionProvider>
+    // Keyed by household so each provider reads its offline cache once per household.
+    <CollectionProvider key={membership.household.id}>
       <FoodProvider>
         <DatesProvider>
         <Routes>

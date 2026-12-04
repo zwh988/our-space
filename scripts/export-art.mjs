@@ -21,7 +21,7 @@ try {
       continue
     }
     mkdirSync(dirname(out), { recursive: true })
-    let svg = typeof item.svg === 'string' ? item.svg : renderToStaticMarkup(item.svg)
+    const svg = typeof item.svg === 'string' ? item.svg : renderToStaticMarkup(item.svg)
     if (item.pixel) {
       // Render tiny, then scale up with hard edges so pixel art stays crisp.
       const small = await sharp(Buffer.from(svg), { density: 72 }).resize(item.width / 8, item.height / 8, { fit: 'fill' }).png().toBuffer()

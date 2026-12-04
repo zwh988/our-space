@@ -3,6 +3,14 @@
 _Last updated: 2026-12-04_
 
 ## Latest changes
+- **Polish pass** (2026-12-04), no new features:
+  - **Faster first load.** Watch, Food, Dates and Settings load when first opened (`React.lazy`; AppShell shows `Loading` around its outlet). Demo mode is now decided at build time (`__DEMO_MODE__` in `vite.config.ts`), so a real build contains no demo backend, sample movies or sample places (checked by searching the build for their strings). First-load JS, gzipped: **190.8 kB → 161.4 kB**; each section is 2–9 kB on top. The rest of the first load is about 75 kB of React + router and about 60 kB of supabase-js, which the first screen needs to know who's signed in. Reaching 100–120 kB would mean loading supabase-js lazily behind the `Backend` interface; not done (see Known gaps).
+  - **Lint:** `npm run lint` (ESLint 10 flat config with `react-hooks` 7, including the React Compiler rules). It lives in `tools/lint/` with its own TypeScript 6.0, because typescript-eslint can't use TypeScript 7; run `npm run lint:install` once. Everything it found is fixed: forms that reset when their dialog opens now use `useOnOpen` (Dialog.tsx) instead of effects; drafts that follow a changed saved rating or profile are adjusted during render; the offline caches are read once when the providers mount (App keys them by household); Discover's results are tied to the query they were fetched for. The few remaining `eslint-disable` comments each give a reason.
+  - **Tests:** `npm test` (Vitest + Testing Library, jsdom, `--mode demo`): unit tests for `normaliseLink`, date formatting and local-day handling, watch-date sorting and tier sorting (`compareTiers`, now shared by Watched, Food and Dates), plus flows against the demo backend: add a place, add a date idea, mark it done, rate it. 14 tests, all passing.
+  - **CI:** the deploy workflow runs lint and tests before the build.
+  - **Fixes:** PlaceFields uses a functional state update; the tier picker's buttons have proper accessible names ("A, Excellent" instead of "AExcellent"); the empty To try list no longer says "Search Google Maps" while Google is off; Watch trending no longer shows the other kind's list after switching Movies/Series; Collection no longer loads twice at start.
+  - **Shared code and names:** `ListToolbar` (picker, sort, filters, `AddedByFilter`, `NeedsMyRatingFilter`, `ResultCount`) replaces the duplicated toolbar in Food and Dates; `AvatarPicker` moved to components. Layout classes are neutral: `.list-detail`, `.list-pane`, `.section-head*`, `.subnav-row`, `.add-btn`, `.shuffle-picker-*`.
+  - Verified in demo mode at desktop and 375 px: Food list, filters, detail and picker; Dates Done list and detail sheet; Discover search, URL-driven search and Series trending; Home. Settings → Export downloads version 3 with date ideas, completions, ratings and an embedded date photo. No console errors. The production build (`preview` launch config) opens on the real sign-in page with no console errors.
 - **Date ideas** (2026-12-04): Explore → Date ideas is live, with **In the jar** and **Done** tabs.
   - Add an idea with an optional category (suggestion chips or your own), cost (Free–$$$), time needed, web link, notes and a linked Food place. You can mark it as already done when adding it.
   - The detail has "We did this" / "We did it again" (date optional, repeats allowed, editable later), the link, a button to the linked food place, and, once done, both people's S–D tier, review and up to 4 photos.
@@ -80,6 +88,6 @@ _Last updated: 2026-12-04_
 - Exact Fold7 CSS viewport widths. The breakpoints assume about 344–412 px folded and about 750–880 px unfolded.
 
 ## Known gaps / ideas
-- JS bundle is about 580 kB (170 kB gzipped). Route-level code splitting would help.
-- No automated tests yet.
+- First-load JS is 161 kB gzipped (React + router about 75 kB, supabase-js about 60 kB). To go lower: load the Supabase backend with a dynamic import behind the `Backend` interface.
+- `npm audit` reports moderate advisories in `glob`/`minimatch`, pulled in by dev tooling only; not in the shipped app.
 - Open spec decisions (SPEC §11): manual movie-entry fallback, notifications, final branding.

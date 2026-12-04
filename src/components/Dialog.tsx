@@ -1,5 +1,18 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { X } from 'lucide-react'
+
+/**
+ * Runs `reset` while rendering, each time `open` turns true, so a dialog's form starts fresh
+ * without an extra render (React's "adjusting state when a prop changes" pattern).
+ * `reset` may only set state.
+ */
+export function useOnOpen(open: boolean, reset: () => void) {
+  const [wasOpen, setWasOpen] = useState(open)
+  if (open !== wasOpen) {
+    setWasOpen(open)
+    if (open) reset()
+  }
+}
 
 /** Accessible modal built on <dialog>. */
 export function Dialog({ open, onClose, title, children, className = '' }: { open: boolean; onClose(): void; title: string; children: ReactNode; className?: string }) {

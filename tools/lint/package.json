@@ -1,0 +1,14 @@
+{
+  "name": "our-space-lint",
+  "private": true,
+  "description": "ESLint for Our Space. Separate from the app because typescript-eslint needs TypeScript < 6.1 for parsing, while the app builds with TypeScript 7 (which has no JS API).",
+  "type": "module",
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.16.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.0",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.74.0"
+  }
+}

@@ -1,8 +1,8 @@
 import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { History } from 'lucide-react'
-import type { Movie, Rating, Tier } from '../lib/types'
-import { TIERS, TIER_ORDER } from '../lib/tiers'
+import type { Movie, Rating } from '../lib/types'
+import { TIERS, compareTiers } from '../lib/tiers'
 import { compareWatchedDesc, formatDate, laterWatch, monthKey, monthLabel } from '../lib/format'
 import { useCollection } from '../state/Collection'
 import { useSession } from '../state/Session'
@@ -42,22 +42,21 @@ export function Watched() {
       }
     }
     return [...by.values()]
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the context lookups used here are derived from the data listed; the context object itself is new on every render
   }, [c.data, kind])
 
   const filtered = useMemo(() => {
     const mine = (r: Row) => r.ratings.find((x) => x.userId === user?.id)?.tier
     const theirs = (r: Row) => r.ratings.find((x) => x.userId === partner?.userId)?.tier
-    const tierRank = (t: Tier | undefined) => (t ? TIER_ORDER[t] : 99)
     const out = rows.filter((r) => (!tier || r.ratings.some((x) => x.tier === tier)) && (!unrated || !mine(r)))
     out.sort((a, b) => {
       switch (sort) {
         case 'title':
           return a.m.title.localeCompare(b.m.title)
         case 'mine':
-          return tierRank(mine(a)) - tierRank(mine(b)) || compareWatchedDesc(a.last, b.last)
+          return compareTiers(mine(a), mine(b)) || compareWatchedDesc(a.last, b.last)
         case 'partner':
-          return tierRank(theirs(a)) - tierRank(theirs(b)) || compareWatchedDesc(a.last, b.last)
+          return compareTiers(theirs(a), theirs(b)) || compareWatchedDesc(a.last, b.last)
         case 'oldest':
           // oldest known date first; undated viewings stay at the end
           return a.last === null || b.last === null ? compareWatchedDesc(a.last, b.last) : a.last.localeCompare(b.last)

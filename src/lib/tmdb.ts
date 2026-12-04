@@ -22,6 +22,7 @@ export interface SearchPage {
 /** Where TMDB requests go: direct (dev token), the Supabase edge function, or the offline demo catalogue. */
 export type TmdbSource = 'direct' | 'proxy' | 'demo'
 
+// `DEMO_MODE &&` in front of each demo branch is a build-time constant, so a real build drops the demo catalogue.
 export function tmdbSource(): TmdbSource {
   if (TMDB_DIRECT_TOKEN) return 'direct'
   if (DEMO_MODE) return 'demo'
@@ -124,7 +125,7 @@ function toMeta(kind: MediaKind, m: RawTitle, gmap?: Map<number, string>): Movie
 const demoList = (kind: MediaKind) => (kind === 'tv' ? DEMO_SERIES : DEMO_CATALOGUE)
 
 export async function searchTitles(kind: MediaKind, query: string, page = 1): Promise<SearchPage> {
-  if (tmdbSource() === 'demo') return demoSearch(kind, query, page)
+  if (DEMO_MODE && tmdbSource() === 'demo') return demoSearch(kind, query, page)
   const [res, gmap] = await Promise.all([
     tmdbGet<{ results: RawTitle[]; page: number; total_pages: number }>(`search/${kind}`, {
       query,
@@ -138,7 +139,7 @@ export async function searchTitles(kind: MediaKind, query: string, page = 1): Pr
 }
 
 export async function trendingTitles(kind: MediaKind): Promise<MovieMeta[]> {
-  if (tmdbSource() === 'demo') return demoList(kind).slice(0, 12)
+  if (DEMO_MODE && tmdbSource() === 'demo') return demoList(kind).slice(0, 12)
   const [res, gmap] = await Promise.all([
     tmdbGet<{ results: RawTitle[] }>(`trending/${kind}/week`, { language: 'en-US' }),
     genres(kind).catch(() => undefined),
@@ -147,7 +148,7 @@ export async function trendingTitles(kind: MediaKind): Promise<MovieMeta[]> {
 }
 
 export async function titleDetails(kind: MediaKind, tmdbId: number): Promise<MovieMeta> {
-  if (tmdbSource() === 'demo') {
+  if (DEMO_MODE && tmdbSource() === 'demo') {
     const m = demoList(kind).find((x) => x.tmdbId === tmdbId)
     if (!m) throw new Error('Not found')
     return m

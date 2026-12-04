@@ -55,6 +55,14 @@ Supabase project
 - Apply with the Supabase CLI (`npx supabase db push --remote` for the linked hosted project) or by running the files in the SQL editor in order.
 - The same files must recreate the schema on a fresh self-hosted instance.
 
+## Build, lint and tests
+
+- **Code splitting:** `App.tsx` loads Watch, Food, Dates and Settings with `React.lazy`; Home, the shell and sign-in are in the first bundle.
+- **Demo mode is a build-time constant** (`__DEMO_MODE__`, set in `vite.config.ts` from the Supabase variables; `DEMO_MODE` in `lib/config.ts` re-exports it). Demo-only code is reached only through `if (DEMO_MODE …)` branches, and the sample data modules are built inside `/* @__PURE__ */` calls, so a real build drops them. Keep both patterns when adding demo code.
+- **Lint:** `tools/lint/` is a separate npm package (ESLint, typescript-eslint, `eslint-plugin-react-hooks`, TypeScript 6.0 for parsing only), because typescript-eslint doesn't support TypeScript 7, which the app builds with. `npm run lint:install` once, then `npm run lint`. Disable comments must give a reason (`-- why`); unused ones are errors.
+- **Tests:** `npm test` runs Vitest in jsdom with `--mode demo`, so component tests use the demo backend. Unit tests sit next to the code (`src/lib/*.test.ts`); flows and setup are in `src/test/`.
+- **CI:** `deploy.yml` runs lint, tests, then the build.
+
 ## Configuration
 
 | Variable | Where | Purpose |

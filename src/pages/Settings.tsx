@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Copy, Download, LogOut, RotateCcw } from 'lucide-react'
 import { backend } from '../data/backend'
 import { resetDemo } from '../data/demoBackend'
@@ -8,26 +8,14 @@ import { useCollection } from '../state/Collection'
 import { useFood } from '../state/Food'
 import { useDates } from '../state/Dates'
 import { useToast } from '../state/Toasts'
-import { AVATARS, AVATAR_KEYS, PixelAvatar } from '../components/PixelAvatar'
+import { PixelAvatar } from '../components/PixelAvatar'
+import { AvatarPicker } from '../components/AvatarPicker'
 import { errorMessage, formatDate, todayISO } from '../lib/format'
 import type { PhotoBucket } from '../lib/types'
 import { displayLogin } from '../lib/login'
 import { TIERS } from '../lib/tiers'
 import { TierBadge } from '../components/TierBadge'
 import { ConfirmDialog } from '../components/Dialog'
-
-export function AvatarPicker({ value, onChange }: { value: string; onChange(v: string): void }) {
-  return (
-    <div className="avatar-picker" role="radiogroup" aria-label="Avatar">
-      {AVATAR_KEYS.map((k) => (
-        <button type="button" key={k} role="radio" aria-checked={value === k} className={`avatar-option ${value === k ? 'on' : ''}`} onClick={() => onChange(k)}>
-          <PixelAvatar avatar={k} size={48} />
-          <span>{AVATARS[k].label}</span>
-        </button>
-      ))}
-    </div>
-  )
-}
 
 export function Settings() {
   const { me, partner, membership, user, refreshMembership, signOut } = useSession()
@@ -41,10 +29,13 @@ export function Settings() {
   const [confirmReset, setConfirmReset] = useState(false)
   const [exporting, setExporting] = useState(false)
 
-  useEffect(() => {
+  // When my saved profile changes (here or on another device), show it.
+  const [shownMe, setShownMe] = useState(me)
+  if (me !== shownMe) {
+    setShownMe(me)
     setName(me?.displayName ?? '')
     setAvatar(me?.avatar ?? 'cat')
-  }, [me])
+  }
 
   if (!membership) return null
   const dirty = name.trim() !== me?.displayName || avatar !== me?.avatar
@@ -233,7 +224,7 @@ export function Settings() {
         confirmLabel="Reset"
         danger
         onConfirm={() => {
-          resetDemo()
+          if (DEMO_MODE) resetDemo()
           location.reload()
         }}
       />

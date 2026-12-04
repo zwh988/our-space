@@ -22,3 +22,12 @@ export const TIER_ORDER: Record<Tier, number> = { S: 0, A: 1, B: 2, C: 3, D: 4 }
 export function tierInfo(t: Tier): TierInfo {
   return TIERS[TIER_ORDER[t]]
 }
+
+/**
+ * Compares two people's tiers for sorting: S first, unrated last. Only used for ordering;
+ * tiers are never turned into numbers to average or display.
+ */
+export function compareTiers(a: Tier | null | undefined, b: Tier | null | undefined): number {
+  const rank = (t: Tier | null | undefined) => (t ? TIER_ORDER[t] : TIERS.length)
+  return rank(a) - rank(b)
+}

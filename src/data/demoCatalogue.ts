@@ -27,7 +27,8 @@ const m = (
   tmdbRating: null,
 })
 
-export const DEMO_CATALOGUE: MovieMeta[] = [
+// Built inside a pure call so bundlers can drop it from builds that never use it.
+export const DEMO_CATALOGUE: MovieMeta[] = /* @__PURE__ */ (() => [
   m(129, 'Spirited Away', 2001, ['Animation', 'Family', 'Fantasy'], 125, 'A girl wanders into a world of spirits and must work in a bathhouse to free her parents.'),
   m(194, 'Amélie', 2001, ['Comedy', 'Romance'], 122, 'A shy Parisian waitress decides to quietly improve the lives of the people around her.'),
   m(496243, 'Parasite', 2019, ['Comedy', 'Thriller', 'Drama'], 133, 'A struggling family gradually works its way into the household of a wealthy one.'),
@@ -52,7 +53,7 @@ export const DEMO_CATALOGUE: MovieMeta[] = [
   m(244786, 'Whiplash', 2014, ['Drama', 'Music'], 107, 'A young drummer is pushed to his limits by a ruthless music instructor.'),
   m(1018, 'Mulholland Drive', 2001, ['Thriller', 'Drama', 'Mystery'], 147, 'An aspiring actress and an amnesiac woman search for answers in Los Angeles.'),
   m(4348, 'Pride & Prejudice', 2005, ['Drama', 'Romance'], 129, 'A spirited young woman and a proud gentleman misjudge each other in Regency England.'),
-]
+])()
 
 const tv = (
   tmdbId: number,
@@ -83,11 +84,11 @@ const tv = (
 })
 
 // Made-up shows for demo mode only.
-export const DEMO_SERIES: MovieMeta[] = [
+export const DEMO_SERIES: MovieMeta[] = /* @__PURE__ */ (() => [
   tv(900001, 'Harbour Lights', 2018, 2022, 4, 40, 'Ended', ['Drama', 'Mystery'], 'A lighthouse keeper’s daughter returns home and starts asking questions nobody wants answered.'),
   tv(900002, 'The Night Bakery', 2021, null, 3, 24, 'Returning Series', ['Comedy'], 'A bakery that only opens after midnight, and the regulars who keep it afloat.'),
   tv(900003, 'Small Orbit', 2019, 2020, 2, 16, 'Canceled', ['Sci-Fi & Fantasy', 'Drama'], 'Six strangers share a cramped research station circling a moon nobody has named.'),
   tv(900004, 'Garden Wars', 2016, 2023, 7, 70, 'Ended', ['Reality', 'Comedy'], 'Neighbours compete for the town’s best garden, with escalating sabotage.'),
   tv(900005, 'Paper Cities', 2022, null, 2, 16, 'Returning Series', ['Animation', 'Family'], 'An origami crane folds whole cities to life on a child’s desk.'),
   tv(900006, 'Cold Case Kitchen', 2020, 2024, 5, 50, 'Ended', ['Crime', 'Comedy'], 'A retired detective reopens old cases over dinner parties.'),
-]
+])()

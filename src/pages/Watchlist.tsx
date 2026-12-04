@@ -53,7 +53,7 @@ export function Watchlist() {
       c.data.watchlist
         .map((e) => ({ e, m: c.movie(e.movieId) }))
         .filter((x): x is { e: typeof x.e; m: Movie } => !!x.m && x.m.kind === kind),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the context lookups used here are derived from the data listed; the context object itself is new on every render
     [c.data, kind],
   )
   const genres = useMemo(() => [...new Set(items.flatMap((x) => x.m.genres))].sort(), [items])

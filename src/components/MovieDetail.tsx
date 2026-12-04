@@ -9,7 +9,7 @@ import { useSession } from '../state/Session'
 import { Poster } from './Poster'
 import { RatingCard } from './RatingEditor'
 import { PixelAvatar } from './PixelAvatar'
-import { ConfirmDialog, Dialog } from './Dialog'
+import { ConfirmDialog, Dialog, useOnOpen } from './Dialog'
 import { CloudArt, Loading } from './Illustrations'
 
 /**
@@ -27,15 +27,18 @@ export function MovieDetail({ kind, tmdbId, onClose }: { kind: MediaKind; tmdbId
   const complete = !!stored && (kind === 'tv' ? false : !!stored.runtime)
   useEffect(() => {
     let alive = true
-    setError(null)
     if (complete) return
     titleDetails(kind, tmdbId)
-      .then((m) => alive && setFetched(m))
-      .catch((e) => alive && !stored && setError(errorMessage(e)))
+      .then((m) => {
+        if (!alive) return
+        setFetched(m)
+        setError(null)
+      })
+      // Only shown when there's no stored copy to fall back on.
+      .catch((e) => alive && setError(errorMessage(e)))
     return () => {
       alive = false
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kind, tmdbId, complete])
 
   useEffect(() => {
@@ -267,12 +270,10 @@ export function WatchDialog({ open, onClose, meta }: { open: boolean; onClose():
   const [when, setWhen] = useState<WhenChoice>('today')
   const [date, setDate] = useState(todayISO())
   const [busy, setBusy] = useState(false)
-  useEffect(() => {
-    if (open) {
-      setWhen('today')
-      setDate(todayISO())
-    }
-  }, [open])
+  useOnOpen(open, () => {
+    setWhen('today')
+    setDate(todayISO())
+  })
 
   const value: string | null = when === 'today' ? todayISO() : when === 'yesterday' ? daysAgoISO(1) : when === 'date' ? date || null : null
   const choices: [WhenChoice, string][] = [

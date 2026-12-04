@@ -4,7 +4,7 @@ import { errorMessage } from '../lib/format'
 import { displayLogin } from '../lib/login'
 import { useSession } from '../state/Session'
 import { Logo } from '../components/Logo'
-import { AvatarPicker } from './Settings'
+import { AvatarPicker } from '../components/AvatarPicker'
 import { Tape } from '../components/Decor'
 
 /** First sign-in: create the household, or join your partner's with their invite code. */

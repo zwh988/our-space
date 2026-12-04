@@ -41,7 +41,8 @@ const base = (p: Partial<PlaceDetails> & Pick<PlaceDetails, 'placeId' | 'name'>)
   ...p,
 })
 
-export const DEMO_PLACE_DETAILS: PlaceDetails[] = [
+// Built inside a pure call so bundlers can drop it from builds that never use it.
+export const DEMO_PLACE_DETAILS: PlaceDetails[] = /* @__PURE__ */ (() => [
   base({
     placeId: 'demo-place-ramen',
     name: 'Noodle Lantern',
@@ -148,4 +149,4 @@ export const DEMO_PLACE_DETAILS: PlaceDetails[] = [
     hours: week('11:00 AM', '9:30 PM'),
     photos: photos(50, 'Golden Fold', 2),
   }),
-]
+])()

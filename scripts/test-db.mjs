@@ -257,7 +257,7 @@ r = await as(A, `insert into storage.objects (bucket_id, name) values ('date-pho
 ok('A uploads a date photo into own folder', !r.error, r.error)
 r = await as(C, `select name from storage.objects where bucket_id = 'date-photos'`)
 ok("C sees none of A's date photos", r.rows.length === 0, r.error)
-r = await as(A, `delete from food_places where id = $1`, [placeForDate])
+await as(A, `delete from food_places where id = $1`, [placeForDate])
 r = await as(A, `select food_place_id from date_ideas where id = $1`, [iid])
 ok('Deleting the food place keeps the idea and clears the link', r.rows.length === 1 && r.rows[0].food_place_id === null, r.error)
 r = await as(B, `delete from date_ideas where id = $1 returning id`, [iid])

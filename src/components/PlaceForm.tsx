@@ -1,18 +1,19 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import { ArrowLeft, Check, MapPin, PenLine, Search } from 'lucide-react'
 import type { FoodPlace, FoodPlaceInput } from '../lib/types'
 import { cuisineFromType, googlePlacesEnabled, newSessionToken, placeDetails, searchPlaces, type PlaceSuggestion } from '../lib/places'
 import { errorMessage } from '../lib/format'
 import { useFood } from '../state/Food'
-import { Dialog } from './Dialog'
+import { Dialog, useOnOpen } from './Dialog'
 import { useWhen, WhenPicker } from './WhenPicker'
 
 const BLANK: FoodPlaceInput = { googlePlaceId: null, name: '', cuisine: null, area: null, priceLevel: null, notes: null }
 
 /** Name, cuisine, area, price and notes: the household's own fields. */
-function PlaceFields({ value, onChange }: { value: FoodPlaceInput; onChange(v: FoodPlaceInput): void }) {
+function PlaceFields({ value, onChange }: { value: FoodPlaceInput; onChange: Dispatch<SetStateAction<FoodPlaceInput>> }) {
   const food = useFood()
-  const set = (patch: Partial<FoodPlaceInput>) => onChange({ ...value, ...patch })
+  // Functional update, so two quick changes before a re-render can't overwrite each other.
+  const set = (patch: Partial<FoodPlaceInput>) => onChange((prev) => ({ ...prev, ...patch }))
   const cuisines = useMemo(() => [...new Set(food.data.places.map((p) => p.cuisine).filter(Boolean))].sort() as string[], [food.data.places])
   const areas = useMemo(() => [...new Set(food.data.places.map((p) => p.area).filter(Boolean))].sort() as string[], [food.data.places])
   return (
@@ -80,9 +81,13 @@ export function AddPlaceDialog({ open, onClose, onAdded }: { open: boolean; onCl
   const food = useFood()
   const [step, setStep] = useState<'search' | 'form'>('search')
   const [query, setQuery] = useState('')
-  const [results, setResults] = useState<PlaceSuggestion[]>([])
+  const [found, setResults] = useState<PlaceSuggestion[]>([])
   const [searching, setSearching] = useState(false)
-  const [searchError, setSearchError] = useState<string | null>(null)
+  const [foundError, setSearchError] = useState<string | null>(null)
+  // Results only count while the query is long enough to search.
+  const searchable = query.trim().length >= 2
+  const results = searchable ? found : []
+  const searchError = searchable ? foundError : null
   const [picking, setPicking] = useState<string | null>(null)
   const [form, setForm] = useState<FoodPlaceInput>(BLANK)
   const [address, setAddress] = useState<string | null>(null)
@@ -97,8 +102,7 @@ export function AddPlaceDialog({ open, onClose, onAdded }: { open: boolean; onCl
     if (open && step === 'search') requestAnimationFrame(() => searchInput.current?.focus())
   }, [open, step])
 
-  useEffect(() => {
-    if (!open) return
+  useOnOpen(open, () => {
     setStep(googlePlacesEnabled ? 'search' : 'form')
     setQuery('')
     setResults([])
@@ -107,19 +111,16 @@ export function AddPlaceDialog({ open, onClose, onAdded }: { open: boolean; onCl
     setAddress(null)
     setBeenAlready(false)
     when.reset()
-    session.current = newSessionToken()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  })
+  useEffect(() => {
+    if (open) session.current = newSessionToken()
   }, [open])
 
   // Search as you type (debounced).
   useEffect(() => {
     if (step !== 'search') return
     const q = query.trim()
-    if (q.length < 2) {
-      setResults([])
-      setSearchError(null)
-      return
-    }
+    if (q.length < 2) return
     let alive = true
     const t = setTimeout(() => {
       setSearching(true)
@@ -268,10 +269,7 @@ export function EditPlaceDialog({ open, onClose, place }: { open: boolean; onClo
   const food = useFood()
   const [form, setForm] = useState<FoodPlaceInput>(place)
   const [busy, setBusy] = useState(false)
-  useEffect(() => {
-    if (open) setForm(place)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open])
+  useOnOpen(open, () => setForm(place))
   return (
     <Dialog open={open} onClose={onClose} title="Edit place" className="dialog-place">
       <div className="place-form">

@@ -37,7 +37,7 @@ export function Home() {
         .sort((a, b) => b.addedAt.localeCompare(a.addedAt))
         .map((e) => c.movie(e.movieId))
         .filter((m): m is Movie => !!m),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the context lookups used here are derived from the data listed; the context object itself is new on every render
     [c.data],
   )
 
@@ -48,7 +48,7 @@ export function Home() {
       .filter((w) => (seen.has(w.movieId) ? false : (seen.add(w.movieId), true)))
       .map((w) => ({ w, m: c.movie(w.movieId) }))
       .filter((x): x is { w: typeof x.w; m: Movie } => !!x.m)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the context lookups used here are derived from the data listed; the context object itself is new on every render
   }, [c.data])
 
   // "Movie night" picks from movies only.

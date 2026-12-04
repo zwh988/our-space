@@ -1,19 +1,19 @@
-/* Food places. Builds on the movie layout classes (.movies, .detail, .movie-row, .rating-card …). */
+/* Food places. Builds on the movie layout classes (.list-detail, .detail, .movie-row, .rating-card …). */
 
-.food-subnav-row {
+.subnav-row {
   display: flex;
   align-items: flex-start;
   gap: 10px;
   flex-wrap: wrap;
 }
-.food-subnav-row .subnav {
+.subnav-row .subnav {
   flex: 1 1 260px;
 }
-.add-place-btn {
+.add-btn {
   flex: none;
 }
 @media (max-width: 479px) {
-  .add-place-btn {
+  .add-btn {
     width: 100%;
     order: -1;
   }
@@ -374,11 +374,11 @@ button.photo-tile {
 }
 
 /* Picker */
-.food-picker-stage {
+.shuffle-picker-stage {
   min-height: 180px;
   justify-content: center;
 }
-.food-picker-card {
+.shuffle-picker-card {
   position: relative;
   display: flex;
   flex-direction: column;
@@ -392,18 +392,18 @@ button.photo-tile {
   text-align: center;
   max-width: 100%;
 }
-.food-picker-card strong {
+.shuffle-picker-card strong {
   font-family: var(--font-display, inherit);
   font-size: 1.35rem;
   overflow-wrap: anywhere;
 }
-.food-picker-card span {
+.shuffle-picker-card span {
   color: var(--ink-2);
 }
-.food-picker-stage.spinning .food-picker-card {
+.shuffle-picker-stage.spinning .shuffle-picker-card {
   animation: wobble 0.18s ease-in-out infinite alternate;
 }
-.food-picker-stage.landed .food-picker-card {
+.shuffle-picker-stage.landed .shuffle-picker-card {
   animation: land 0.35s cubic-bezier(0.3, 1.6, 0.5, 1);
 }
 
@@ -425,7 +425,6 @@ button.photo-tile {
 }
 
 /* No poster overlaps the hero (food places, date ideas), so the heading starts at the edge. */
-.food .detail-head,
 .detail-head.no-poster {
   padding: 14px 0 0;
   min-height: 0;

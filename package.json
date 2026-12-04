@@ -8,6 +8,10 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "typecheck": "tsc -b",
+    "lint": "node tools/lint/node_modules/eslint/bin/eslint.js --config tools/lint/eslint.config.js src scripts vite.config.ts",
+    "lint:install": "npm ci --prefix tools/lint",
+    "test": "vitest run --mode demo",
+    "test:watch": "vitest --mode demo",
     "icons": "node scripts/gen-icons.mjs",
     "test:db": "node scripts/test-db.mjs",
     "art": "node scripts/export-art.mjs"
@@ -24,14 +28,19 @@
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.1",
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.14",
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "jsdom": "^31.0.1",
     "sharp": "^0.35.6",
     "supabase": "^3.5.0",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",
-    "vite-plugin-pwa": "^2.0.0"
+    "vite-plugin-pwa": "^2.0.0",
+    "vitest": "^5.1.2"
   }
 }

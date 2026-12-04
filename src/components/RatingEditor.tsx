@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Pencil, Trash2 } from 'lucide-react'
 import type { Member, MovieMeta, Rating, Tier } from '../lib/types'
 import { TIERS } from '../lib/tiers'
@@ -52,12 +52,14 @@ function RatingForm({ meta, rating, onDone, startOpen }: { meta: MovieMeta; rati
   const stored = c.movieByTmdb(meta.tmdbId, meta.kind)
 
   // If the saved rating changes underneath (other device), reset the draft only when not editing it.
-  useEffect(() => {
+  const [shown, setShown] = useState(rating)
+  if (rating !== shown) {
+    setShown(rating)
     if (!startOpen) {
       setTier(rating?.tier ?? null)
       setReview(rating?.review ?? '')
     }
-  }, [rating, startOpen])
+  }
 
   const save = async () => {
     if (!tier) return
@@ -117,6 +119,7 @@ export function TierPicker({ tier, onChange }: { tier: Tier | null; onChange(t: 
             type="button"
             role="radio"
             aria-checked={tier === t.tier}
+            aria-label={`${t.tier}, ${t.label}`}
             className={`tier-option ${tier === t.tier ? 'selected' : ''}`}
             style={{ ['--tier' as string]: t.color, ['--tier-ink' as string]: t.ink }}
             onClick={() => onChange(t.tier)}

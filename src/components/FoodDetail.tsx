@@ -6,7 +6,7 @@ import { directionsLink, googlePlacesEnabled, mapsLink, placeDetails, placePhoto
 import { errorMessage, formatDate, todayISO, watchedLabel } from '../lib/format'
 import { useFood } from '../state/Food'
 import { useSession } from '../state/Session'
-import { ConfirmDialog, Dialog } from './Dialog'
+import { ConfirmDialog, Dialog, useOnOpen } from './Dialog'
 import { PixelAvatar } from './PixelAvatar'
 import { BowlArt } from './Illustrations'
 import { EditPlaceDialog } from './PlaceForm'
@@ -88,10 +88,13 @@ function PlaceBody({ place, onGone }: { place: FoodPlace; onGone(): void }) {
 
   useEffect(() => {
     let alive = true
-    setGoogleError(null)
     if (!place.googlePlaceId || !googlePlacesEnabled) return
     placeDetails(place.googlePlaceId)
-      .then((d) => alive && setGoogle(d))
+      .then((d) => {
+        if (!alive) return
+        setGoogle(d)
+        setGoogleError(null)
+      })
       .catch((e) => alive && setGoogleError(errorMessage(e)))
     return () => {
       alive = false
@@ -114,7 +117,7 @@ function PlaceBody({ place, onGone }: { place: FoodPlace; onGone(): void }) {
         </div>
       )}
 
-      <div className="detail-head">
+      <div className="detail-head no-poster">
         <h2>{place.name}</h2>
         {meta && <p className="detail-meta">{meta}</p>}
       </div>
@@ -387,10 +390,7 @@ function VisitDialog({ open, onClose, place }: { open: boolean; onClose(): void;
   const food = useFood()
   const when = useWhen()
   const [busy, setBusy] = useState(false)
-  useEffect(() => {
-    if (open) when.reset()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open])
+  useOnOpen(open, when.reset)
   return (
     <Dialog open={open} onClose={onClose} title="When did you go?" className="dialog-small">
       <p className="dialog-text">“{place.name}” goes into your Visited list.</p>

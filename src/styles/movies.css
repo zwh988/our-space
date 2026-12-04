@@ -1,30 +1,30 @@
 /* ---- Movies section ---- */
-.movies {
+.list-detail {
   max-width: 1440px;
   margin: 0 auto;
 }
-.movies-list {
+.list-pane {
   min-width: 0;
 }
-.movies-head {
+.section-head {
   display: flex;
   align-items: center;
   gap: 12px;
   margin-bottom: 12px;
 }
-.movies-head-text {
+.section-head-text {
   flex: 1;
   min-width: 0;
 }
-.movies-head h1 {
+.section-head h1 {
   margin: 0;
 }
-.movies-head-art {
+.section-head-art {
   width: 84px;
   flex: none;
 }
 @media (min-width: 600px) {
-  .movies-head-art {
+  .section-head-art {
     width: 110px;
   }
 }
@@ -386,7 +386,7 @@
   }
 }
 @media (min-width: 820px) {
-  .movies.has-detail {
+  .list-detail.has-detail {
     display: grid;
     grid-template-columns: minmax(0, 1fr) clamp(340px, 42%, 480px);
     gap: var(--gap);
@@ -411,10 +411,10 @@
     display: none !important;
   }
   /* list gets narrower: slightly smaller posters */
-  .movies.has-detail .poster-grid {
+  .list-detail.has-detail .poster-grid {
     grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
   }
-  .movies.has-detail .subnav {
+  .list-detail.has-detail .subnav {
     max-width: none;
   }
 }
@@ -740,10 +740,10 @@
 
 /* Narrow list column next to the detail panel: compact sub-tabs. */
 @media (min-width: 820px) and (max-width: 1199px) {
-  .movies.has-detail .subnav-item svg {
+  .list-detail.has-detail .subnav-item svg {
     display: none;
   }
-  .movies.has-detail .subnav-item {
+  .list-detail.has-detail .subnav-item {
     padding: 0 4px;
     font-size: 0.88rem;
   }

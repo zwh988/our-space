@@ -5,16 +5,16 @@ import { Dialog } from './Dialog'
 
 /** Resolves a stored photo to a URL the browser can show. */
 export function useStoredPhoto(bucket: PhotoBucket, path: string | null | undefined): string | null {
-  const [url, setUrl] = useState<string | null>(null)
+  const key = path ? `${bucket}/${path}` : null
+  const [loaded, setLoaded] = useState<{ key: string; url: string } | null>(null)
   useEffect(() => {
     let alive = true
-    setUrl(null)
-    if (path) backend.photoUrl(bucket, path).then((u) => alive && setUrl(u), () => undefined)
+    if (path) backend.photoUrl(bucket, path).then((url) => alive && setLoaded({ key: `${bucket}/${path}`, url }), () => undefined)
     return () => {
       alive = false
     }
   }, [bucket, path])
-  return url
+  return loaded && loaded.key === key ? loaded.url : null
 }
 
 export function StoredPhoto({

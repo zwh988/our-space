@@ -62,13 +62,13 @@ export function ShufflePicker({
   }
 
   useEffect(() => {
+    // Opening the picker starts the shuffle animation (timers); `spin` reads the current list.
     if (open) spin()
-    else {
+    return () => {
       clearTimeout(timer.current)
       setSpinning(false)
     }
-    return () => clearTimeout(timer.current)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- run only when the picker opens or closes, not when the list changes
   }, [open])
 
   return (
@@ -83,9 +83,9 @@ export function ShufflePicker({
       ) : (
         <div className="picker">
           <p className="picker-scope">{scopeNote}</p>
-          <div className={`picker-stage food-picker-stage ${spinning ? 'spinning' : 'landed'}`} aria-live="polite">
+          <div className={`picker-stage shuffle-picker-stage ${spinning ? 'spinning' : 'landed'}`} aria-live="polite">
             {current && (
-              <div className="food-picker-card">
+              <div className="shuffle-picker-card">
                 {!spinning && <Sparkle className="picker-spark a" size={26} />}
                 <strong>{current.title}</strong>
                 {current.sub && <span>{current.sub}</span>}

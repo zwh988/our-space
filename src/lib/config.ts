@@ -22,5 +22,8 @@ export const TMDB_DIRECT_TOKEN = (env.VITE_TMDB_READ_TOKEN as string | undefined
  */
 export const LOGIN_EMAIL_DOMAIN = (env.VITE_LOGIN_EMAIL_DOMAIN as string | undefined)?.trim() || 'our-space.invalid'
 
-/** Without Supabase settings the app runs as a self-contained demo stored in this browser. */
-export const DEMO_MODE = !SUPABASE_URL || !SUPABASE_ANON_KEY
+/**
+ * Without Supabase settings the app runs as a self-contained demo stored in this browser.
+ * Decided at build time (vite.config.ts), so a real build leaves out the demo backend and sample data.
+ */
+export const DEMO_MODE: boolean = __DEMO_MODE__

@@ -17,14 +17,14 @@ export function MoviesLayout() {
   const watchedCount = new Set(c.data.watched.filter((w) => isKind(w.movieId)).map((w) => w.movieId)).size
   const watchlistCount = c.data.watchlist.filter((w) => isKind(w.movieId)).length
   return (
-    <div className={`movies ${tmdbId ? 'has-detail' : ''}`}>
-      <div className="movies-list">
-        <header className="movies-head">
-          <div className="movies-head-text">
+    <div className={`list-detail ${tmdbId ? 'has-detail' : ''}`}>
+      <div className="list-pane">
+        <header className="section-head">
+          <div className="section-head-text">
             <h1>Watch</h1>
             <p className="page-lead">Find, plan, watch and rate — together.</p>
           </div>
-          <div className="movies-head-art">
+          <div className="section-head-art">
             <ClapperArt />
           </div>
         </header>

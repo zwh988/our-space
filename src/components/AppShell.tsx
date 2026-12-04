@@ -1,3 +1,4 @@
+import { Suspense } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { Compass, Film, Home, House, ListChecks } from 'lucide-react'
 import { useSession } from '../state/Session'
@@ -5,6 +6,7 @@ import { Logo, LogoMark } from './Logo'
 import { PixelAvatar } from './PixelAvatar'
 import { OfflineBanner, SyncStatus } from './SyncStatus'
 import { DEMO_MODE } from '../lib/config'
+import { Loading } from './Illustrations'
 
 const NAV = [
   { to: '/', label: 'Home', icon: Home, end: true },
@@ -74,7 +76,9 @@ export function AppShell() {
 
       <main className="main" id="main">
         <OfflineBanner />
-        <Outlet />
+        <Suspense fallback={<Loading />}>
+          <Outlet />
+        </Suspense>
       </main>
     </div>
   )

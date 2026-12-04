@@ -5,6 +5,16 @@ import { errorMessage } from '../lib/format'
 import { useOnline } from './useOnline'
 import { useToast } from './Toasts'
 
+function readCache<T>(key: string | null): T | null {
+  if (!key) return null
+  try {
+    const raw = localStorage.getItem(key)
+    return raw ? (JSON.parse(raw) as T) : null
+  } catch {
+    return null // ignore a broken cache
+  }
+}
+
 export type WriteResult<T> = { ok: true; value: T } | { ok: false }
 
 /**
@@ -21,24 +31,13 @@ export function useHouseholdData<T>(opts: {
   const { hid, cachePrefix, empty, load, subscribe } = opts
   const online = useOnline()
   const toast = useToast()
-  const [data, setData] = useState<T>(empty)
-  const [loaded, setLoaded] = useState(false)
+  // App.tsx keys the providers by household, so the cache is read once per household.
+  const [cached] = useState(() => readCache<T>(hid ? `${cachePrefix}${hid}` : null))
+  const [data, setData] = useState<T>(cached ?? empty)
+  const [loaded, setLoaded] = useState(cached !== null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const inflight = useRef(0)
   const cacheKey = hid ? `${cachePrefix}${hid}` : null
-
-  useEffect(() => {
-    if (!cacheKey) return
-    try {
-      const raw = localStorage.getItem(cacheKey)
-      if (raw) {
-        setData(JSON.parse(raw) as T)
-        setLoaded(true)
-      }
-    } catch {
-      /* ignore broken cache */
-    }
-  }, [cacheKey])
 
   const refresh = useCallback(async () => {
     if (!hid || !cacheKey) return
@@ -58,11 +57,11 @@ export function useHouseholdData<T>(opts: {
       if (ticket !== inflight.current) return
       setLoadError(errorMessage(e))
     }
-    // `load` is a stable backend method
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `load` wraps a backend method; callers pass a new arrow each render
   }, [hid, cacheKey])
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- starts a load; state is set when it finishes
     if (online) void refresh()
   }, [online, refresh])
 
@@ -85,7 +84,7 @@ export function useHouseholdData<T>(opts: {
       clearTimeout(t)
       off()
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `subscribe` wraps a backend method; callers pass a new arrow each render
   }, [hid, refresh])
 
   const write = useCallback(

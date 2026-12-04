@@ -106,17 +106,21 @@ function PhotoRatingForm({
   const fileInput = useRef<HTMLInputElement>(null)
 
   // If the saved rating changes underneath (other device), reset the draft only when not editing it.
-  useEffect(() => {
+  const [shown, setShown] = useState(rating)
+  if (rating !== shown) {
+    setShown(rating)
     if (!startOpen) {
       setTier(rating?.tier ?? null)
       setReview(rating?.review ?? '')
       setKeep(rating?.photos ?? [])
     }
-  }, [rating, startOpen])
+  }
 
   // Free preview memory when the form goes away.
   const freshRef = useRef(fresh)
-  freshRef.current = fresh
+  useEffect(() => {
+    freshRef.current = fresh
+  }, [fresh])
   useEffect(() => () => freshRef.current.forEach((p) => URL.revokeObjectURL(p.preview)), [])
 
   const total = keep.length + fresh.length

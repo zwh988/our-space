@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState, type Dispatch, type SetStateAction } from 'react'
+import { useMemo, useState, type Dispatch, type SetStateAction } from 'react'
 import type { DateDuration, DateIdea, DateIdeaInput } from '../lib/types'
 import { CATEGORY_SUGGESTIONS, COSTS, DURATION_ORDER, DURATIONS, normaliseLink } from '../lib/dates'
 import { useDates } from '../state/Dates'
 import { useFood } from '../state/Food'
-import { Dialog } from './Dialog'
+import { Dialog, useOnOpen } from './Dialog'
 import { useWhen, WhenPicker } from './WhenPicker'
 
 const BLANK: DateIdeaInput = { title: '', notes: null, category: null, costLevel: null, duration: null, link: null, foodPlaceId: null }
@@ -118,13 +118,11 @@ export function AddIdeaDialog({ open, onClose, onAdded }: { open: boolean; onClo
   const [busy, setBusy] = useState(false)
   const when = useWhen()
 
-  useEffect(() => {
-    if (!open) return
+  useOnOpen(open, () => {
     f.setForm(BLANK)
     setDoneAlready(false)
     when.reset()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open])
+  })
 
   const save = async () => {
     setBusy(true)
@@ -163,10 +161,7 @@ export function EditIdeaDialog({ open, onClose, idea }: { open: boolean; onClose
   const dates = useDates()
   const f = useIdeaForm(idea)
   const [busy, setBusy] = useState(false)
-  useEffect(() => {
-    if (open) f.setForm(idea)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open])
+  useOnOpen(open, () => f.setForm(idea))
   return (
     <Dialog open={open} onClose={onClose} title="Edit idea" className="dialog-place">
       <div className="place-form">

@@ -7,7 +7,7 @@ import { hostOf, ideaMeta } from '../lib/dates'
 import { useDates } from '../state/Dates'
 import { useFood } from '../state/Food'
 import { useSession } from '../state/Session'
-import { ConfirmDialog, Dialog } from './Dialog'
+import { ConfirmDialog, Dialog, useOnOpen } from './Dialog'
 import { PixelAvatar } from './PixelAvatar'
 import { JarArt } from './Illustrations'
 import { EditIdeaDialog } from './IdeaForm'
@@ -244,10 +244,7 @@ function DoneDialog({ open, onClose, idea }: { open: boolean; onClose(): void; i
   const dates = useDates()
   const when = useWhen()
   const [busy, setBusy] = useState(false)
-  useEffect(() => {
-    if (open) when.reset()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open])
+  useOnOpen(open, when.reset)
   return (
     <Dialog open={open} onClose={onClose} title="When did you do it?" className="dialog-small">
       <p className="dialog-text">“{idea.title}” moves to Done, where you can both rate it.</p>

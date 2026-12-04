@@ -41,7 +41,6 @@ export interface PlaceDetails {
 /** Whether Google search and live details are switched on for this build (VITE_GOOGLE_PLACES). */
 export const googlePlacesEnabled = GOOGLE_PLACES
 
-export const placesSource = (): 'proxy' | 'demo' => (DEMO_MODE ? 'demo' : 'proxy')
 
 /** Groups autocomplete calls with the details call that follows, which Google bills as one session. */
 export function newSessionToken(): string {
@@ -62,7 +61,7 @@ async function call<T>(body: Record<string, unknown>): Promise<T> {
 export async function searchPlaces(input: string, sessionToken: string): Promise<PlaceSuggestion[]> {
   const q = input.trim()
   if (!q) return []
-  if (placesSource() === 'demo') {
+  if (DEMO_MODE) {
     const needle = q.toLowerCase()
     return DEMO_PLACE_DETAILS.filter((p) => `${p.name} ${p.typeLabel} ${p.area}`.toLowerCase().includes(needle)).map((p) => ({
       placeId: p.placeId,
@@ -93,7 +92,7 @@ export function placeDetails(placeId: string, sessionToken?: string): Promise<Pl
 }
 
 async function loadDetails(placeId: string, sessionToken?: string): Promise<PlaceDetails> {
-  if (placesSource() === 'demo') {
+  if (DEMO_MODE) {
     await new Promise((r) => setTimeout(r, 200))
     const d = DEMO_PLACE_DETAILS.find((x) => x.placeId === placeId)
     if (!d) throw new Error('Place not found')
@@ -106,7 +105,7 @@ const photoUris = new Map<string, Promise<string>>()
 
 /** A displayable URL for one of Google's photos. Each one is a billed request, so ask only for what's shown. */
 export function placePhotoUrl(ref: PlacePhotoRef, maxWidth = 800): Promise<string> {
-  if (placesSource() === 'demo') return Promise.resolve(ref.name) // demo photos are inline images
+  if (DEMO_MODE) return Promise.resolve(ref.name) // demo photos are inline images
   const key = `${ref.name}@${maxWidth}`
   let p = photoUris.get(key)
   if (!p) {

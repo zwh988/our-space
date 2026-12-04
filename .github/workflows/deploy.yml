@@ -23,6 +23,9 @@ jobs:
         with:
           node-version: 24
           cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            tools/lint/package-lock.json
       - name: Check repository variables
         env:
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
@@ -43,6 +46,9 @@ jobs:
             exit 1
           fi
       - run: npm ci
+      - run: npm run lint:install
+      - run: npm run lint
+      - run: npm test
       - run: npm run build
         env:
           BASE_PATH: /${{ github.event.repository.name }}/

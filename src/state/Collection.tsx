@@ -38,35 +38,34 @@ const EMPTY: Collection = { movies: [], watchlist: [], watched: [], ratings: [] 
 const Ctx = createContext<CollectionState | null>(null)
 const cacheKey = (hid: string) => `our-space-collection-${hid}`
 
+/** The last saved copy, shown at once (works offline / when the server is slow). */
+function readCache(hid: string | null): { data: Collection; at: string } | null {
+  if (!hid) return null
+  try {
+    const raw = localStorage.getItem(cacheKey(hid))
+    if (!raw) return null
+    const c = JSON.parse(raw) as { data: Collection; at: string }
+    return { data: { ...c.data, movies: c.data.movies.map(withKind) }, at: c.at }
+  } catch {
+    return null // ignore a broken cache
+  }
+}
+
 export function CollectionProvider({ children }: { children: ReactNode }) {
   const { membership } = useSession()
   const hid = membership?.household.id ?? null
   const online = useOnline()
   const toast = useToast()
 
-  const [data, setData] = useState<Collection>(EMPTY)
-  const [loaded, setLoaded] = useState(false)
+  // App.tsx keys this provider by household, so the cache is read once per household.
+  const [cached] = useState(() => readCache(hid))
+  const [data, setData] = useState<Collection>(cached?.data ?? EMPTY)
+  const [loaded, setLoaded] = useState(!!cached)
   const [sync, setSync] = useState<SyncState>('loading')
   const [live, setLive] = useState<LiveStatus>('connecting')
-  const [lastSynced, setLastSynced] = useState<string | null>(null)
+  const [lastSynced, setLastSynced] = useState<string | null>(cached?.at ?? null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const inflight = useRef(0)
-
-  // Show the last saved copy immediately (works offline / when the server is slow).
-  useEffect(() => {
-    if (!hid) return
-    try {
-      const raw = localStorage.getItem(cacheKey(hid))
-      if (raw) {
-        const c = JSON.parse(raw) as { data: Collection; at: string }
-        setData({ ...c.data, movies: c.data.movies.map(withKind) })
-        setLastSynced(c.at)
-        setLoaded(true)
-      }
-    } catch {
-      /* ignore broken cache */
-    }
-  }, [hid])
 
   const refresh = useCallback(async () => {
     if (!hid) return
@@ -89,12 +88,9 @@ export function CollectionProvider({ children }: { children: ReactNode }) {
     }
   }, [hid])
 
+  // Load at start and catch up when coming back online.
   useEffect(() => {
-    void refresh()
-  }, [refresh])
-
-  // Coming back online or returning to the app: catch up.
-  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- starts a load; the "syncing" status it sets first is the point
     if (online) void refresh()
     else setSync('offline')
   }, [online, refresh])

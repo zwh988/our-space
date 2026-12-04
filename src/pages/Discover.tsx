@@ -16,67 +16,74 @@ export function Discover() {
   const [q, setQ] = useQueryState('q')
   const [logMode] = useQueryState('log')
   const [input, setInput] = useState(q)
-  const [results, setResults] = useState<MovieMeta[]>([])
-  const [page, setPage] = useState(1)
-  const [totalPages, setTotalPages] = useState(0)
-  const [trending, setTrending] = useState<MovieMeta[] | null>(null)
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [trendingFor, setTrendingFor] = useState<{ kind: string; list: MovieMeta[] } | null>(null)
+  const trending = trendingFor?.kind === kind ? trendingFor.list : null
   const { open } = useMovieDetail()
   const { online } = useCollection()
-  const req = useRef(0)
   const [retry, setRetry] = useState(0)
+
+  // Search results belong to the query (and kind, and retry) they were fetched for, so a new
+  // query shows "loading" and no stale results without resetting state in an effect.
+  const searchKey = q ? `${kind}|${retry}|${q}` : null
+  const [found, setFound] = useState<{ key: string; results: MovieMeta[]; page: number; totalPages: number } | null>(null)
+  const [failed, setFailed] = useState<{ key: string; message: string } | null>(null)
+  const [loadingMore, setLoadingMore] = useState(false)
+  const current = found?.key === searchKey ? found : null
+  const results = current?.results ?? []
+  const page = current?.page ?? 1
+  const totalPages = current?.totalPages ?? 0
+  const error = failed?.key === searchKey ? failed.message : null
+  const loading = loadingMore || (!!searchKey && !current && !error)
 
   // Debounce typing into the URL (which drives the search). Only typing triggers this.
   const setQRef = useRef(setQ)
-  setQRef.current = setQ
+  useEffect(() => {
+    setQRef.current = setQ
+  }, [setQ])
   useEffect(() => {
     const t = setTimeout(() => setQRef.current(input.trim()), 350)
     return () => clearTimeout(t)
   }, [input])
 
   // The URL changed from outside (link, back button): show it in the box.
-  useEffect(() => {
-    setInput((cur) => (cur.trim() === q ? cur : q))
-  }, [q])
+  const [shownQ, setShownQ] = useState(q)
+  if (q !== shownQ) {
+    setShownQ(q)
+    if (input.trim() !== q) setInput(q)
+  }
 
   useEffect(() => {
     if (q || trending) return
     trendingTitles(kind)
-      .then(setTrending)
-      .catch(() => setTrending([]))
+      .then((list) => setTrendingFor({ kind, list }))
+      .catch(() => setTrendingFor({ kind, list: [] }))
   }, [q, trending, kind])
 
   useEffect(() => {
-    if (!q) {
-      setResults([])
-      setError(null)
-      return
-    }
-    const id = ++req.current
-    setLoading(true)
-    setError(null)
+    if (!searchKey) return
+    let alive = true
     searchTitles(kind, q, 1)
-      .then((r) => {
-        if (id !== req.current) return
-        setResults(r.results)
-        setPage(1)
-        setTotalPages(r.totalPages)
-      })
-      .catch((e) => id === req.current && setError(errorMessage(e)))
-      .finally(() => id === req.current && setLoading(false))
-  }, [q, retry, kind])
+      .then((r) => alive && setFound({ key: searchKey, results: r.results, page: 1, totalPages: r.totalPages }))
+      .catch((e) => alive && setFailed({ key: searchKey, message: errorMessage(e) }))
+    return () => {
+      alive = false
+    }
+  }, [searchKey, kind, q])
 
   const loadMore = async () => {
-    setLoading(true)
+    if (!current) return
+    setLoadingMore(true)
     try {
       const r = await searchTitles(kind, q, page + 1)
-      setResults((prev) => [...prev, ...r.results.filter((m) => !prev.some((p) => p.tmdbId === m.tmdbId))])
-      setPage(r.page)
+      setFound((prev) =>
+        prev && prev.key === current.key
+          ? { ...prev, page: r.page, results: [...prev.results, ...r.results.filter((m) => !prev.results.some((p) => p.tmdbId === m.tmdbId))] }
+          : prev,
+      )
     } catch (e) {
-      setError(errorMessage(e))
+      setFailed({ key: current.key, message: errorMessage(e) })
     } finally {
-      setLoading(false)
+      setLoadingMore(false)
     }
   }
 

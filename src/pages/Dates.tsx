@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
-import { Dices, Heart, Plus, SlidersHorizontal, Sparkles } from 'lucide-react'
+import { Heart, Plus, Sparkles } from 'lucide-react'
 import type { DateCompletion, DateDuration, DateIdea } from '../lib/types'
-import { TIER_ORDER } from '../lib/tiers'
+import { compareTiers } from '../lib/tiers'
 import { compareWatchedDesc, formatDate } from '../lib/format'
 import { DURATION_ORDER, DURATIONS, ideaMeta } from '../lib/dates'
 import { useDates } from '../state/Dates'
 import { useSession } from '../state/Session'
+import { AddedByFilter, ListToolbar, NeedsMyRatingFilter, ResultCount } from '../components/ListToolbar'
 import { useIdeaDetail, useQueryState } from '../state/useParams'
 import { DateDetail } from '../components/DateDetail'
 import { AddIdeaDialog } from '../components/IdeaForm'
@@ -25,18 +26,18 @@ export function DatesLayout() {
   const done = new Set(dates.data.completions.map((c) => c.ideaId))
   const inJar = dates.data.ideas.filter((i) => !done.has(i.id)).length
   return (
-    <div className={`movies food dates ${id ? 'has-detail' : ''}`}>
-      <div className="movies-list">
-        <header className="movies-head">
-          <div className="movies-head-text">
+    <div className={`list-detail ${id ? 'has-detail' : ''}`}>
+      <div className="list-pane">
+        <header className="section-head">
+          <div className="section-head-text">
             <h1>Date ideas</h1>
             <p className="page-lead">A jar of things to do together, and how the ones you did went.</p>
           </div>
-          <div className="movies-head-art">
+          <div className="section-head-art">
             <JarArt />
           </div>
         </header>
-        <div className="food-subnav-row">
+        <div className="subnav-row">
           <nav className="subnav" aria-label="Date ideas">
             <NavLink to="/explore/dates/jar" className="subnav-item">
               <Sparkles size={18} aria-hidden /> In the jar <span className="count">{inJar}</span>
@@ -45,7 +46,7 @@ export function DatesLayout() {
               <Heart size={18} aria-hidden /> Done <span className="count">{done.size}</span>
             </NavLink>
           </nav>
-          <button className="btn primary add-place-btn" onClick={() => setAdding(true)} disabled={!dates.online}>
+          <button className="btn primary add-btn" onClick={() => setAdding(true)} disabled={!dates.online}>
             <Plus size={18} aria-hidden /> Add an idea
           </button>
         </div>
@@ -71,7 +72,7 @@ interface Row {
 
 export function DateList({ tab }: { tab: 'jar' | 'done' }) {
   const dates = useDates()
-  const { me, partner, memberById, user } = useSession()
+  const { partner, memberById, user } = useSession()
   const { open } = useIdeaDetail()
   const isDone = tab === 'done'
   const sorts: Record<string, string> = isDone ? DONE_SORTS : JAR_SORTS
@@ -81,12 +82,11 @@ export function DateList({ tab }: { tab: 'jar' | 'done' }) {
   const [time, setTime] = useQueryState('time')
   const [who, setWho] = useQueryState('by')
   const [needs, setNeeds] = useQueryState('needs')
-  const [showFilters, setShowFilters] = useState(false)
   const [picker, setPicker] = useState(false)
 
   const rows: Row[] = useMemo(
     () => dates.data.ideas.map((i) => ({ i, done: dates.completions(i.id) })).filter((r) => (r.done.length > 0) === isDone),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the context lookups used here are derived from the data listed; the context object itself is new on every render
     [dates.data, isDone],
   )
   const categories = useMemo(() => [...new Set(rows.map((r) => r.i.category).filter(Boolean))].sort() as string[], [rows])
@@ -103,8 +103,6 @@ export function DateList({ tab }: { tab: 'jar' | 'done' }) {
         (!who || i.addedBy === who) &&
         (!needs || !myTier(i.id)),
     )
-    // Tiers sort by their order (S first); unrated last. They are never turned into numbers to average.
-    const byTier = (t?: string) => (t ? TIER_ORDER[t as keyof typeof TIER_ORDER] : 99)
     out.sort((a, b) => {
       switch (sort) {
         case 'old':
@@ -118,15 +116,15 @@ export function DateList({ tab }: { tab: 'jar' | 'done' }) {
         case 'recent':
           return compareWatchedDesc(a.done[0]?.doneOn ?? null, b.done[0]?.doneOn ?? null) || b.done[0].createdAt.localeCompare(a.done[0].createdAt)
         case 'mine':
-          return byTier(myTier(a.i.id)) - byTier(myTier(b.i.id)) || a.i.title.localeCompare(b.i.title)
+          return compareTiers(myTier(a.i.id), myTier(b.i.id)) || a.i.title.localeCompare(b.i.title)
         case 'partner':
-          return byTier(partnerTier(a.i.id)) - byTier(partnerTier(b.i.id)) || a.i.title.localeCompare(b.i.title)
+          return compareTiers(partnerTier(a.i.id), partnerTier(b.i.id)) || a.i.title.localeCompare(b.i.title)
         default:
           return b.i.createdAt.localeCompare(a.i.createdAt)
       }
     })
     return out
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the context lookups used here are derived from the data listed; the context object itself is new on every render
   }, [rows, category, cost, time, who, needs, sort, dates.data])
 
   const activeFilters = [category, cost, time, who, needs].filter(Boolean).length
@@ -154,89 +152,54 @@ export function DateList({ tab }: { tab: 'jar' | 'done' }) {
 
   return (
     <section>
-      <div className="toolbar">
-        <button className="btn picker-btn" onClick={() => setPicker(true)}>
-          <Dices size={18} aria-hidden /> {isDone ? 'Do one again' : 'Pick from the jar'}
-        </button>
-        <span className="spacer" />
-        <label className="select-wrap">
-          <span className="sr-only">Sort</span>
-          <select value={sort} onChange={(e) => setSort(e.target.value)}>
-            {Object.entries(sorts)
-              .filter(([k]) => k !== 'partner' || partner)
-              .map(([k, v]) => (
-                <option key={k} value={k}>
-                  {v}
-                </option>
-              ))}
+      <ListToolbar
+        pickerLabel={isDone ? 'Do one again' : 'Pick from the jar'}
+        onPick={() => setPicker(true)}
+        sort={sort}
+        onSort={setSort}
+        sorts={sorts}
+        activeFilters={activeFilters}
+        onClearFilters={clearFilters}
+      >
+        <label className="field inline">
+          <span>Category</span>
+          <select value={category} onChange={(e) => setCategory(e.target.value)}>
+            <option value="">Any category</option>
+            {categories.map((c) => (
+              <option key={c}>{c}</option>
+            ))}
           </select>
         </label>
-        <button className={`btn icon-text ${showFilters || activeFilters ? 'on' : ''}`} onClick={() => setShowFilters((v) => !v)} aria-expanded={showFilters}>
-          <SlidersHorizontal size={18} aria-hidden /> <span className="hide-compact">Filters</span>
-          {activeFilters > 0 && <span className="count">{activeFilters}</span>}
-        </button>
-      </div>
-
-      {showFilters && (
-        <div className="filters">
-          <label className="field inline">
-            <span>Category</span>
-            <select value={category} onChange={(e) => setCategory(e.target.value)}>
-              <option value="">Any category</option>
-              {categories.map((c) => (
-                <option key={c}>{c}</option>
-              ))}
-            </select>
-          </label>
-          {!isDone && (
-            <>
-              <label className="field inline">
-                <span>Cost</span>
-                <select value={cost} onChange={(e) => setCost(e.target.value)}>
-                  <option value="">Any cost</option>
-                  <option value="0">Free only</option>
-                  <option value="1">Up to $</option>
-                  <option value="2">Up to $$</option>
-                </select>
-              </label>
-              <label className="field inline">
-                <span>Time</span>
-                <select value={time} onChange={(e) => setTime(e.target.value)}>
-                  <option value="">Any length</option>
-                  {DURATION_ORDER.slice(0, 3).map((d) => (
-                    <option key={d} value={d}>
-                      Up to {DURATIONS[d].toLowerCase()}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="field inline">
-                <span>Added by</span>
-                <select value={who} onChange={(e) => setWho(e.target.value)}>
-                  <option value="">Either of us</option>
-                  {me && <option value={me.userId}>Me ({me.displayName})</option>}
-                  {partner && <option value={partner.userId}>{partner.displayName}</option>}
-                </select>
-              </label>
-            </>
-          )}
-          {isDone && (
-            <label className="check-row">
-              <input type="checkbox" checked={!!needs} onChange={(e) => setNeeds(e.target.checked ? '1' : '')} />
-              <span>Needs my rating</span>
+        {isDone ? (
+          <NeedsMyRatingFilter value={needs} onChange={setNeeds} />
+        ) : (
+          <>
+            <label className="field inline">
+              <span>Cost</span>
+              <select value={cost} onChange={(e) => setCost(e.target.value)}>
+                <option value="">Any cost</option>
+                <option value="0">Free only</option>
+                <option value="1">Up to $</option>
+                <option value="2">Up to $$</option>
+              </select>
             </label>
-          )}
-          {activeFilters > 0 && (
-            <button className="btn ghost small" onClick={clearFilters}>
-              Clear filters
-            </button>
-          )}
-        </div>
-      )}
+            <label className="field inline">
+              <span>Time</span>
+              <select value={time} onChange={(e) => setTime(e.target.value)}>
+                <option value="">Any length</option>
+                {DURATION_ORDER.slice(0, 3).map((d) => (
+                  <option key={d} value={d}>
+                    Up to {DURATIONS[d].toLowerCase()}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <AddedByFilter value={who} onChange={setWho} />
+          </>
+        )}
+      </ListToolbar>
 
-      <p className="result-count">
-        {filtered.length === rows.length ? `${rows.length} ${rows.length === 1 ? 'idea' : 'ideas'}` : `${filtered.length} of ${rows.length} ideas`}
-      </p>
+      <ResultCount shown={filtered.length} total={rows.length} one="idea" many="ideas" />
 
       {filtered.length === 0 ? (
         <EmptyState art={<JarArt />} title="No ideas match these filters" />
