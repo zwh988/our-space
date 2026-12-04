@@ -8,7 +8,7 @@ _Last updated: 2026-12-04_
 - **Hosted project live** (`klbiuyxihsqfqpxtsghh`, Tokyo): all 4 migrations applied. The initial migration no longer uses pgcrypto, which isn't on the search path on hosted Supabase; the test harness no longer loads it either. Verified live: `keepalive()` returns ok; signed-out callers get 401 on tables and RPCs; sign-ups are disabled.
 - **TMDB proxy hardening:** the gateway's `verify_jwt` accepts the public publishable key, so the function now also checks for a real signed-in user via `/auth/v1/user`. Deployed by the owner, with `TMDB_READ_TOKEN` set; verified that signed-out callers get 401.
 - `.env.local` holds the project URL and the publishable key (gitignored).
-- **Keep-alive:** migration `20261204140000_keepalive.sql` adds `public.keepalive()`, callable while signed out and reading no data. `.github/workflows/keepalive.yml` calls it daily and skips quietly until the repository variables exist. `npm run test:db` now runs 36 checks, all passing. Not yet run on GitHub.
+- **Keep-alive:** migration `20261204140000_keepalive.sql` adds `public.keepalive()`, callable while signed out and reading no data. `.github/workflows/keepalive.yml` calls it daily and skips quietly until the repository variables exist. `npm run test:db` now runs 36 checks, all passing. Ran successfully on GitHub on 2026-12-04.
 - **Supabase prep:** CLI pinned (`npx supabase`), `supabase/config.jsonc` (sign-ups off, `tmdb` requires a JWT), and migration `20261204130000_explicit_grants.sql` (explicit table grants; anon gets nothing). `npm run test:db` applies all migrations to an in-memory Postgres with a stub auth schema and runs 34 RLS/RPC checks: all pass. The hosted project itself has not been created yet.
 - **Neutral theme:** warm greys with a charcoal accent and muted tier colours. Token names in `styles/tokens.css` are unchanged (`--grape` is now the charcoal primary). The logo and icons were regenerated to match.
 - **Past viewings:** an "Already watched" button on movies not in the collection; a date chooser with Today / Yesterday / Pick a date / Don't remember; a "Log a past watch" entry on the Watched tab. Undated viewings group under "Date not recorded".
@@ -48,7 +48,7 @@ _Last updated: 2026-12-04_
 - Flows checked: add to watchlist, save a rating (partner's rating untouched), random picker, search deep links. No console errors.
 
 ## Not yet verified
-- The keep-alive workflow has not been run on GitHub yet.
+- Keep-alive: the first manual run on GitHub succeeded (2026-12-04). The daily schedule takes over from here.
 - Live realtime between the two partners' own devices. Functional flows were checked by the owner on the hosted project.
 - On real hardware (Fold7, iPad), PWA installation, and iOS safe-area and standalone behaviour.
 - Exact Fold7 CSS viewport widths. The breakpoints assume about 344–412 px folded and about 750–880 px unfolded.
