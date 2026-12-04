@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { backend, type LiveStatus } from '../data/backend'
-import type { Collection, Movie, MovieMeta, Rating, Tier, WatchedRecord, WatchlistEntry } from '../lib/types'
+import type { Collection, MediaKind, Movie, MovieMeta, Rating, Tier, WatchedRecord, WatchlistEntry } from '../lib/types'
 import { compareWatchedDesc, errorMessage } from '../lib/format'
+import { titleKey, withKind } from '../lib/media'
 import { useSession } from './Session'
 import { useOnline } from './useOnline'
 import { useToast } from './Toasts'
@@ -19,7 +20,7 @@ interface CollectionState {
   refresh(): Promise<void>
 
   movie(id: string): Movie | undefined
-  movieByTmdb(tmdbId: number): Movie | undefined
+  movieByTmdb(tmdbId: number, kind: MediaKind): Movie | undefined
   watchlistEntry(movieId: string): WatchlistEntry | undefined
   watchedRecords(movieId: string): WatchedRecord[]
   ratings(movieId: string): Rating[]
@@ -58,7 +59,7 @@ export function CollectionProvider({ children }: { children: ReactNode }) {
       const raw = localStorage.getItem(cacheKey(hid))
       if (raw) {
         const c = JSON.parse(raw) as { data: Collection; at: string }
-        setData(c.data)
+        setData({ ...c.data, movies: c.data.movies.map(withKind) })
         setLastSynced(c.at)
         setLoaded(true)
       }
@@ -126,7 +127,7 @@ export function CollectionProvider({ children }: { children: ReactNode }) {
 
   const index = useMemo(() => {
     const byId = new Map(data.movies.map((m) => [m.id, m]))
-    const byTmdb = new Map(data.movies.filter((m) => m.tmdbId != null).map((m) => [m.tmdbId, m]))
+    const byTmdb = new Map(data.movies.filter((m) => m.tmdbId != null).map((m) => [titleKey(m.kind, m.tmdbId), m]))
     const wl = new Map(data.watchlist.map((w) => [w.movieId, w]))
     const watched = new Map<string, WatchedRecord[]>()
     for (const w of data.watched) watched.set(w.movieId, [...(watched.get(w.movieId) ?? []), w])
@@ -170,14 +171,14 @@ export function CollectionProvider({ children }: { children: ReactNode }) {
     loadError,
     refresh,
     movie: (id) => index.byId.get(id),
-    movieByTmdb: (tmdbId) => index.byTmdb.get(tmdbId),
+    movieByTmdb: (tmdbId, kind) => index.byTmdb.get(titleKey(kind, tmdbId)),
     watchlistEntry: (movieId) => index.wl.get(movieId),
     watchedRecords: (movieId) => index.watched.get(movieId) ?? [],
     ratings: (movieId) => index.ratings.get(movieId) ?? [],
 
     addToWatchlist: (meta) => write(() => backend.addToWatchlist(hid!, meta), `Added “${meta.title}” to the watchlist`),
     removeFromWatchlist: (id) => write(() => backend.removeFromWatchlist(id), 'Removed from the watchlist'),
-    markWatched: (meta, d) => write(() => backend.markWatched(hid!, meta, d), `Marked “${meta.title}” as watched`),
+    markWatched: (meta, d) => write(() => backend.markWatched(hid!, meta, d), `Marked “${meta.title}” as ${meta.kind === 'tv' ? 'finished' : 'watched'}`),
     updateWatched: (id, d) => write(() => backend.updateWatched(id, d), 'Watch date updated'),
     deleteWatched: (id) => write(() => backend.deleteWatched(id), 'Viewing removed'),
     saveRating: (meta, tier, review) => write(() => backend.saveRating(hid!, meta, tier, review), 'Rating saved'),

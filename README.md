@@ -13,7 +13,7 @@ npm install
 npm run dev
 ```
 
-Without Supabase settings the app runs in **demo mode**: sample data stored in this browser only, with a small built-in movie list. Pick "Alex" or "Sam" to sign in. Open a second tab as the other person to see shared updates.
+Without Supabase settings the app runs in **demo mode**: sample data stored in this browser only, with a small built-in list of movies and made-up series. If `.env.local` is set up, `npx vite --mode demo` still runs demo mode: `.env.demo` blanks the Supabase values. Pick "Alex" or "Sam" to sign in. Open a second tab as the other person to see shared updates.
 
 ## Real setup
 

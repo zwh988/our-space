@@ -1,6 +1,7 @@
 import type { Collection, Membership, Movie, MovieMeta, Rating, SessionUser, WatchedRecord, WatchlistEntry } from '../lib/types'
 import type { Backend } from './backend'
-import { DEMO_CATALOGUE } from './demoCatalogue'
+import { DEMO_CATALOGUE, DEMO_SERIES } from './demoCatalogue'
+import { withKind } from '../lib/media'
 
 /**
  * Local demo backend: everything lives in this browser's localStorage.
@@ -8,7 +9,7 @@ import { DEMO_CATALOGUE } from './demoCatalogue'
  * so two tabs can act as the two people and see each other's changes.
  */
 
-const KEY = 'our-space-demo-v1'
+const KEY = 'our-space-demo-v2' // v2: adds series
 const USER_KEY = 'our-space-demo-user'
 
 export const DEMO_USERS: SessionUser[] = [
@@ -25,7 +26,7 @@ const daysAgo = (n: number) => new Date(Date.now() - n * 86400000).toISOString()
 const dateAgo = (n: number) => daysAgo(n).slice(0, 10)
 
 function seed(): DemoDb {
-  const pick = (id: number) => DEMO_CATALOGUE.find((m) => m.tmdbId === id)!
+  const pick = (id: number) => [...DEMO_CATALOGUE, ...DEMO_SERIES].find((m) => m.tmdbId === id)!
   const movies: Movie[] = []
   const add = (id: number, ago: number) => {
     const mv: Movie = { ...pick(id), id: uuid(), createdAt: daysAgo(ago) }
@@ -38,11 +39,16 @@ function seed(): DemoDb {
   const w2 = add(150540, 30)
   const w3 = add(27205, 25)
   const w4 = add(372058, 15)
+  wl.push(add(900002, 4), add(900005, 8)) // series on the watchlist
+  const s1 = add(900001, 50)
+  const s2 = add(900006, 18)
   const watched: WatchedRecord[] = [
     { id: uuid(), movieId: w1.id, watchedOn: dateAgo(35), addedBy: a, createdAt: daysAgo(35) },
     { id: uuid(), movieId: w2.id, watchedOn: dateAgo(22), addedBy: s, createdAt: daysAgo(22) },
     { id: uuid(), movieId: w3.id, watchedOn: dateAgo(10), addedBy: a, createdAt: daysAgo(10) },
     { id: uuid(), movieId: w4.id, watchedOn: dateAgo(2), addedBy: s, createdAt: daysAgo(2) },
+    { id: uuid(), movieId: s1.id, watchedOn: dateAgo(44), addedBy: a, createdAt: daysAgo(44) },
+    { id: uuid(), movieId: s2.id, watchedOn: null, addedBy: s, createdAt: daysAgo(18) },
   ]
   const r = (movieId: string, userId: string, tier: Rating['tier'], review: string | null, ago: number): Rating => ({
     id: uuid(),
@@ -70,6 +76,9 @@ function seed(): DemoDb {
       r(w2.id, a, 'B', null, 20),
       r(w3.id, a, 'A', 'Still thinking about that ending.', 9),
       r(w4.id, s, 'A', null, 1),
+      r(s1.id, a, 'S', 'The finale actually landed. Rare!', 43),
+      r(s1.id, s, 'A', null, 42),
+      r(s2.id, s, 'B', 'Fun, but season 4 dragged.', 17),
     ],
   }
 }
@@ -77,7 +86,11 @@ function seed(): DemoDb {
 function load(): DemoDb {
   try {
     const raw = localStorage.getItem(KEY)
-    if (raw) return JSON.parse(raw) as DemoDb
+    if (raw) {
+      const db = JSON.parse(raw) as DemoDb
+      db.movies = db.movies.map(withKind) // demo data saved before series existed
+      return db
+    }
   } catch {
     /* fall through to a fresh seed */
   }
@@ -107,7 +120,7 @@ function me(): string {
 const wait = () => new Promise((r) => setTimeout(r, 120))
 
 function ensureMovie(db: DemoDb, meta: MovieMeta): Movie {
-  let mv = db.movies.find((m) => m.tmdbId === meta.tmdbId)
+  let mv = db.movies.find((m) => m.kind === meta.kind && m.tmdbId === meta.tmdbId)
   if (!mv) {
     mv = { ...meta, id: uuid(), createdAt: new Date().toISOString() }
     db.movies.push(mv)

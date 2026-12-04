@@ -6,7 +6,8 @@ import { TIERS, TIER_ORDER } from '../lib/tiers'
 import { compareWatchedDesc, formatDate, laterWatch, monthKey, monthLabel } from '../lib/format'
 import { useCollection } from '../state/Collection'
 import { useSession } from '../state/Session'
-import { useMovieDetail, useQueryState } from '../state/useParams'
+import { useKind, useMovieDetail, useQueryState } from '../state/useParams'
+import { KIND } from '../lib/media'
 import { MovieCard } from '../components/MovieCard'
 import { EmptyState } from '../components/EmptyState'
 import { Loading, TicketArt } from '../components/Illustrations'
@@ -19,6 +20,8 @@ interface Row {
 }
 
 export function Watched() {
+  const kind = useKind()
+  const K = KIND[kind]
   const c = useCollection()
   const { user, partner } = useSession()
   const { open } = useMovieDetail()
@@ -30,7 +33,7 @@ export function Watched() {
     const by = new Map<string, Row>()
     for (const w of c.data.watched) {
       const m = c.movie(w.movieId)
-      if (!m) continue
+      if (!m || m.kind !== kind) continue
       const r = by.get(m.id)
       if (!r) by.set(m.id, { m, last: w.watchedOn, count: 1, ratings: c.ratings(m.id) })
       else {
@@ -40,7 +43,7 @@ export function Watched() {
     }
     return [...by.values()]
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [c.data])
+  }, [c.data, kind])
 
   const filtered = useMemo(() => {
     const mine = (r: Row) => r.ratings.find((x) => x.userId === user?.id)?.tier
@@ -71,14 +74,16 @@ export function Watched() {
     return (
       <EmptyState
         art={<TicketArt />}
-        title="No movies watched yet"
+        title={kind === 'tv' ? 'No series finished yet' : 'No movies watched yet'}
         action={
-          <Link to="/movies/discover?log=1" className="btn primary">
-            <History size={18} aria-hidden /> Log movies you’ve seen
+          <Link to={`/${K.path}/discover?log=1`} className="btn primary">
+            <History size={18} aria-hidden /> {kind === 'tv' ? 'Log series you’ve finished' : 'Log movies you’ve seen'}
           </Link>
         }
       >
-        Mark movies as watched — including ones you saw before using the app — and they land here with the date and both of your ratings.
+        {kind === 'tv'
+          ? 'Mark series as finished — including ones you finished before using the app — and they land here with the date and both of your ratings.'
+          : 'Mark movies as watched — including ones you saw before using the app — and they land here with the date and both of your ratings.'}
       </EmptyState>
     )
   }
@@ -105,8 +110,8 @@ export function Watched() {
   return (
     <section>
       <div className="toolbar">
-        <Link to="/movies/discover?log=1" className="btn picker-btn">
-          <History size={18} aria-hidden /> Log a past watch
+        <Link to={`/${K.path}/discover?log=1`} className="btn picker-btn">
+          <History size={18} aria-hidden /> {K.logPast}
         </Link>
         <label className="select-wrap">
           <span className="sr-only">Sort</span>
@@ -135,7 +140,7 @@ export function Watched() {
         </label>
       </div>
       <p className="result-count">
-        {filtered.length === rows.length ? `${rows.length} movies watched` : `${filtered.length} of ${rows.length} movies`}
+        {filtered.length === rows.length ? `${rows.length} ${rows.length === 1 ? K.one : K.many} ${K.watchedVerb}` : `${filtered.length} of ${rows.length} ${K.many}`}
       </p>
       {filtered.length === 0 ? (
         <EmptyState art={<TicketArt />} title={unrated ? 'You’ve rated everything — nice!' : 'Nothing matches'} />

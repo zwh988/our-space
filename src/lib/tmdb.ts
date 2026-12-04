@@ -1,7 +1,7 @@
 import { DEMO_MODE, TMDB_DIRECT_TOKEN, TMDB_PROXY_URL } from './config'
 import { backend } from '../data/backend'
-import type { MovieMeta } from './types'
-import { DEMO_CATALOGUE } from '../data/demoCatalogue'
+import type { MediaKind, MovieMeta } from './types'
+import { DEMO_CATALOGUE, DEMO_SERIES } from '../data/demoCatalogue'
 
 const IMG = 'https://image.tmdb.org/t/p/'
 
@@ -47,91 +47,118 @@ async function tmdbGet<T>(path: string, params: Record<string, string> = {}): Pr
   return res.json() as Promise<T>
 }
 
-interface RawMovie {
+interface RawTitle {
   id: number
-  title: string
+  // movies
+  title?: string
   original_title?: string
   release_date?: string
+  runtime?: number | null
+  // series
+  name?: string
+  original_name?: string
+  first_air_date?: string
+  last_air_date?: string
+  number_of_seasons?: number
+  number_of_episodes?: number
+  status?: string
+  // both
   overview?: string
   tagline?: string
   poster_path?: string | null
   backdrop_path?: string | null
   genre_ids?: number[]
   genres?: { id: number; name: string }[]
-  runtime?: number | null
   original_language?: string
   vote_average?: number
 }
 
-let genreMap: Promise<Map<number, string>> | null = null
+const genreMaps: Partial<Record<MediaKind, Promise<Map<number, string>>>> = {}
 
-function genres(): Promise<Map<number, string>> {
-  if (!genreMap) {
-    genreMap = tmdbGet<{ genres: { id: number; name: string }[] }>('genre/movie/list', { language: 'en' })
+function genres(kind: MediaKind): Promise<Map<number, string>> {
+  let p = genreMaps[kind]
+  if (!p) {
+    p = tmdbGet<{ genres: { id: number; name: string }[] }>(`genre/${kind}/list`, { language: 'en' })
       .then((r) => new Map(r.genres.map((g) => [g.id, g.name])))
       .catch((e) => {
-        genreMap = null
+        delete genreMaps[kind]
         throw e
       })
+    genreMaps[kind] = p
   }
-  return genreMap
+  return p
 }
 
-function toMeta(m: RawMovie, gmap?: Map<number, string>): MovieMeta {
-  const year = m.release_date ? Number(m.release_date.slice(0, 4)) : null
-  return {
+const yearOf = (d?: string | null) => {
+  const y = d ? Number(d.slice(0, 4)) : NaN
+  return Number.isNaN(y) ? null : y
+}
+
+function toMeta(kind: MediaKind, m: RawTitle, gmap?: Map<number, string>): MovieMeta {
+  const date = (kind === 'tv' ? m.first_air_date : m.release_date) || null
+  const meta: MovieMeta = {
+    kind,
     tmdbId: m.id,
-    title: m.title,
-    originalTitle: m.original_title ?? null,
-    releaseDate: m.release_date || null,
-    releaseYear: year && !Number.isNaN(year) ? year : null,
+    title: (kind === 'tv' ? m.name : m.title) ?? m.title ?? m.name ?? 'Untitled',
+    originalTitle: (kind === 'tv' ? m.original_name : m.original_title) ?? null,
+    releaseDate: date,
+    releaseYear: yearOf(date),
     overview: m.overview || null,
     tagline: m.tagline || null,
     posterPath: m.poster_path ?? null,
     backdropPath: m.backdrop_path ?? null,
     genres: m.genres ? m.genres.map((g) => g.name) : (m.genre_ids ?? []).map((id) => gmap?.get(id)).filter((g): g is string => !!g),
-    runtime: m.runtime ?? null,
+    runtime: kind === 'movie' ? (m.runtime ?? null) : null,
     originalLanguage: m.original_language ?? null,
     tmdbRating: typeof m.vote_average === 'number' && m.vote_average > 0 ? Math.round(m.vote_average * 10) / 10 : null,
   }
+  if (kind === 'tv') {
+    meta.seasonCount = m.number_of_seasons ?? null
+    meta.episodeCount = m.number_of_episodes ?? null
+    meta.lastAirYear = yearOf(m.last_air_date)
+    meta.showStatus = m.status ?? null
+  }
+  return meta
 }
 
-export async function searchMovies(query: string, page = 1): Promise<SearchPage> {
-  if (tmdbSource() === 'demo') return demoSearch(query, page)
+const demoList = (kind: MediaKind) => (kind === 'tv' ? DEMO_SERIES : DEMO_CATALOGUE)
+
+export async function searchTitles(kind: MediaKind, query: string, page = 1): Promise<SearchPage> {
+  if (tmdbSource() === 'demo') return demoSearch(kind, query, page)
   const [res, gmap] = await Promise.all([
-    tmdbGet<{ results: RawMovie[]; page: number; total_pages: number }>('search/movie', {
+    tmdbGet<{ results: RawTitle[]; page: number; total_pages: number }>(`search/${kind}`, {
       query,
       page: String(page),
       include_adult: 'false',
       language: 'en-US',
     }),
-    genres().catch(() => undefined),
+    genres(kind).catch(() => undefined),
   ])
-  return { results: res.results.map((m) => toMeta(m, gmap)), page: res.page, totalPages: res.total_pages }
+  return { results: res.results.map((m) => toMeta(kind, m, gmap)), page: res.page, totalPages: res.total_pages }
 }
 
-export async function trendingMovies(): Promise<MovieMeta[]> {
-  if (tmdbSource() === 'demo') return DEMO_CATALOGUE.slice(0, 12)
+export async function trendingTitles(kind: MediaKind): Promise<MovieMeta[]> {
+  if (tmdbSource() === 'demo') return demoList(kind).slice(0, 12)
   const [res, gmap] = await Promise.all([
-    tmdbGet<{ results: RawMovie[] }>('trending/movie/week', { language: 'en-US' }),
-    genres().catch(() => undefined),
+    tmdbGet<{ results: RawTitle[] }>(`trending/${kind}/week`, { language: 'en-US' }),
+    genres(kind).catch(() => undefined),
   ])
-  return res.results.map((m) => toMeta(m, gmap))
+  return res.results.map((m) => toMeta(kind, m, gmap))
 }
 
-export async function movieDetails(tmdbId: number): Promise<MovieMeta> {
+export async function titleDetails(kind: MediaKind, tmdbId: number): Promise<MovieMeta> {
   if (tmdbSource() === 'demo') {
-    const m = DEMO_CATALOGUE.find((x) => x.tmdbId === tmdbId)
-    if (!m) throw new Error('Movie not found')
+    const m = demoList(kind).find((x) => x.tmdbId === tmdbId)
+    if (!m) throw new Error('Not found')
     return m
   }
-  const raw = await tmdbGet<RawMovie>(`movie/${tmdbId}`, { language: 'en-US' })
-  return toMeta(raw)
+  const raw = await tmdbGet<RawTitle>(`${kind}/${tmdbId}`, { language: 'en-US' })
+  return toMeta(kind, raw)
 }
 
-function demoSearch(query: string, page: number): SearchPage {
+function demoSearch(kind: MediaKind, query: string, page: number): SearchPage {
   const q = query.trim().toLowerCase()
-  const results = DEMO_CATALOGUE.filter(
+  const results = demoList(kind).filter(
     (m) => m.title.toLowerCase().includes(q) || m.genres.some((g) => g.toLowerCase().includes(q)) || String(m.releaseYear) === q,
   )
   return { results, page, totalPages: 1 }

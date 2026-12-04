@@ -1,5 +1,7 @@
 import { useCallback } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useLocation, useSearchParams } from 'react-router-dom'
+import type { MediaKind } from '../lib/types'
+import { kindFromPath } from '../lib/media'
 
 /**
  * View state (open movie, search text, filters) lives in the URL query, so it survives
@@ -52,4 +54,10 @@ export function useMovieDetail(): { tmdbId: number | null; open(id: number): voi
     [setParams],
   )
   return { tmdbId, open, close }
+}
+
+/** Which half of the Watch tab is showing: /movies/… or /series/…. */
+export function useKind(): MediaKind {
+  const { pathname } = useLocation()
+  return kindFromPath(pathname.split('/')[1])
 }

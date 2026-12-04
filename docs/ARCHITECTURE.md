@@ -37,6 +37,7 @@ Supabase project
   - the `supabase_realtime` publication (its setup is skipped when absent).
 - Migrations are named `<timestamp>_<name>.sql` (Supabase CLI format).
 - Shared records carry `household_id`; personal contributions (ratings) carry `user_id` too. RLS: members read the household's rows; only authors edit their own ratings. A future "private" record type adds its own owner-only policy.
+- **Movies and series share one set of tables.** `movies` holds any watchable title; `media_type` (`movie` | `tv`) says which, and the series-only columns (`season_count`, `episode_count`, `last_air_year`, `show_status`) are null for movies. Uniqueness is `(household_id, media_type, tmdb_id)` because TMDB movie and TV ids are separate number spaces. `watchlist_entries`, `watched_records` (for a series: when you finished it) and `movie_ratings` apply to both unchanged. The table keeps the name `movies` to avoid churning every query; the client calls the kind `MediaKind` (`src/lib/media.ts` holds the wording that differs).
 - Onboarding goes through two `security definer` RPCs: `create_household` and `join_household` (invite code, max 2 members).
 - Poster/backdrop images are stored as **TMDB relative paths**, not full URLs, so the image host can change without a data migration. The same rule applies to future uploads: store storage-relative object paths, never absolute URLs containing a hostname.
 

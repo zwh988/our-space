@@ -793,3 +793,26 @@
 .toolbar > .select-wrap select {
   width: 100%;
 }
+
+/* Movies / Series switch at the top of the Watch tab */
+.kind-switch {
+  margin: 0 0 10px;
+}
+.kind-switch a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 999px;
+  color: var(--ink-2, inherit);
+  font-weight: 700;
+  text-decoration: none;
+}
+.kind-switch a.on {
+  background: var(--ink);
+  color: #fff;
+}
+.status-show {
+  background: var(--paper-2);
+}

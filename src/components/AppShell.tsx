@@ -8,7 +8,7 @@ import { DEMO_MODE } from '../lib/config'
 
 const NAV = [
   { to: '/', label: 'Home', icon: Home, end: true },
-  { to: '/movies', label: 'Movies', icon: Film, end: false },
+  { to: '/movies', label: 'Watch', icon: Film, end: false },
   { to: '/explore', label: 'Explore', icon: Compass, end: false },
   { to: '/plans', label: 'Plans', icon: ListChecks, end: false },
   { to: '/household', label: 'Household', icon: House, end: false },
@@ -48,7 +48,12 @@ export function AppShell() {
         <ul>
           {NAV.map(({ to, label, icon: Icon, end }) => (
             <li key={to}>
-              <NavLink to={to} end={end} className="nav-item">
+              <NavLink
+                to={to}
+                end={end}
+                // Movies and Series are two halves of the Watch tab.
+                className={({ isActive }) => `nav-item ${isActive || (to === '/movies' && loc.pathname.startsWith('/series')) ? 'active' : ''}`}
+              >
                 <span className="nav-icon">
                   <Icon size={22} aria-hidden />
                 </span>

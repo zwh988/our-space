@@ -49,7 +49,7 @@ function RatingForm({ meta, rating, onDone, startOpen }: { meta: MovieMeta; rati
   const [review, setReview] = useState(rating?.review ?? '')
   const [busy, setBusy] = useState(false)
   const [confirmClear, setConfirmClear] = useState(false)
-  const stored = c.movieByTmdb(meta.tmdbId)
+  const stored = c.movieByTmdb(meta.tmdbId, meta.kind)
 
   // If the saved rating changes underneath (other device), reset the draft only when not editing it.
   useEffect(() => {

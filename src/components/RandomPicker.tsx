@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Dices } from 'lucide-react'
 import type { Movie } from '../lib/types'
+import { seasonsLabel, yearsLabel } from '../lib/media'
 import { formatRuntime } from '../lib/format'
 import { Dialog } from './Dialog'
 import { Poster } from './Poster'
@@ -65,7 +66,7 @@ export function RandomPicker({ open, onClose, movies, onOpenMovie, scopeNote }: 
           <div className="empty-art">
             <DiceArt />
           </div>
-          <p>Nothing to pick from — add movies to the watchlist or loosen the filters.</p>
+          <p>Nothing to pick from — add something to the watchlist or loosen the filters.</p>
         </div>
       ) : (
         <div className="picker">
@@ -80,7 +81,7 @@ export function RandomPicker({ open, onClose, movies, onOpenMovie, scopeNote }: 
                 </div>
                 <div className="picker-info">
                   <strong>{spinning ? '…' : current.title}</strong>
-                  {!spinning && <span>{[current.releaseYear, formatRuntime(current.runtime), current.genres.slice(0, 2).join(', ')].filter(Boolean).join(' · ')}</span>}
+                  {!spinning && <span>{[yearsLabel(current), current.kind === 'tv' ? seasonsLabel(current) : formatRuntime(current.runtime), current.genres.slice(0, 2).join(', ')].filter(Boolean).join(' · ')}</span>}
                 </div>
               </>
             )}

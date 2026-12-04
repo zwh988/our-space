@@ -7,8 +7,8 @@
 const TMDB = 'https://api.themoviedb.org/3'
 
 // Only these paths may be requested.
-const ALLOWED = [/^search\/movie$/, /^movie\/\d+$/, /^genre\/movie\/list$/, /^trending\/movie\/(day|week)$/]
-const ALLOWED_PARAMS = new Set(['query', 'page', 'language', 'include_adult', 'year', 'append_to_response'])
+const ALLOWED = [/^search\/(movie|tv)$/, /^(movie|tv)\/\d+$/, /^genre\/(movie|tv)\/list$/, /^trending\/(movie|tv)\/(day|week)$/]
+const ALLOWED_PARAMS = new Set(['query', 'page', 'language', 'include_adult', 'year', 'first_air_date_year', 'append_to_response'])
 
 const cors = {
   'Access-Control-Allow-Origin': '*',

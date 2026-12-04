@@ -95,6 +95,25 @@ r = await as(C, `insert into movies (household_id, tmdb_id, title) values ($1, 1
 ok('C can add the same TMDB movie to their own household', !r.error, r.error)
 const midC = r.rows[0]?.id
 
+// --- series share the movies table
+r = await as(A, `select media_type from movies where id = $1`, [mid])
+ok('Existing rows default to media_type movie', r.rows[0]?.media_type === 'movie', r.error)
+r = await as(B, `insert into movies (household_id, media_type, tmdb_id, title, season_count, show_status) values ($1, 'tv', 129, 'Some Show', 3, 'Ended') returning id`, [hid])
+ok('A series can share a TMDB id with a movie', !r.error, r.error)
+const sid = r.rows[0]?.id
+r = await as(A, `insert into movies (household_id, media_type, tmdb_id, title) values ($1, 'tv', 129, 'Some Show')`, [hid])
+ok('Same series cannot be added twice to a household', /duplicate|unique/.test(r.error ?? ''), r.error)
+r = await as(A, `insert into movies (household_id, media_type, tmdb_id, title) values ($1, 'book', 5, 'Nope')`, [hid])
+ok('Unknown media_type is rejected', !!r.error, r.error)
+r = await as(A, `insert into movie_ratings (household_id, movie_id, user_id, tier) values ($1, $2, $3, 'A')`, [hid, sid, A])
+ok('A rates a series', !r.error, r.error)
+r = await as(B, `insert into watched_records (household_id, movie_id, watched_on, added_by) values ($1, $2, null, $3)`, [hid, sid, B])
+ok('B marks a series finished (no date)', !r.error, r.error)
+r = await as(C, `select id from movies where id = $1`, [sid])
+ok("C cannot see A's series", r.rows.length === 0, r.error)
+r = await as(A, `delete from movies where id = $1 returning id`, [sid])
+ok('A removes the series (cascades its rating and record)', r.rows.length === 1, r.error)
+
 r = await as(A, `insert into watchlist_entries (household_id, movie_id, added_by) values ($1, $2, $3)`, [hid, mid, A])
 ok('A adds to watchlist', !r.error, r.error)
 r = await as(B, `insert into watchlist_entries (household_id, movie_id, added_by) values ($1, $2, $3)`, [hid, mid, A])

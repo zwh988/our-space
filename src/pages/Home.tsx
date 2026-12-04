@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowRight, Bookmark, Dices, Eye, Film, Search, Star } from 'lucide-react'
+import { ArrowRight, Bookmark, Dices, Eye, Film, Search, Star, Tv } from 'lucide-react'
 import type { Movie } from '../lib/types'
 import { useCollection } from '../state/Collection'
 import { useSession } from '../state/Session'
@@ -9,6 +9,7 @@ import { PixelAvatar } from '../components/PixelAvatar'
 import { RandomPicker } from '../components/RandomPicker'
 import { Heart, PixelStar, Sparkle, Tape } from '../components/Decor'
 import { MODULES } from '../lib/modules'
+import { KIND } from '../lib/media'
 import { compareWatchedDesc, formatDate } from '../lib/format'
 
 function greeting() {
@@ -21,7 +22,7 @@ export function Home() {
   const { me, partner, membership, user } = useSession()
   const nav = useNavigate()
   const [picker, setPicker] = useState(false)
-  const openMovie = (tmdbId: number, tab = 'watchlist') => nav(`/movies/${tab}?m=${tmdbId}`)
+  const openMovie = (m: Movie, tab = 'watchlist') => nav(`/${KIND[m.kind].path}/${tab}?m=${m.tmdbId}`)
 
   const watchlist = useMemo(
     () =>
@@ -43,6 +44,8 @@ export function Home() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [c.data])
 
+  // "Movie night" picks from movies only.
+  const movieWatchlist = watchlist.filter((m) => m.kind === 'movie')
   const needsMyRating = recentWatched.filter(({ m }) => !c.ratings(m.id).some((r) => r.userId === user?.id))
   const watchedCount = recentWatched.length
   const ratedCount = c.data.ratings.filter((r) => r.userId === user?.id).length
@@ -95,7 +98,7 @@ export function Home() {
           <h2>Movie night?</h2>
           <p className="muted">Can’t decide? Let the dice choose from your watchlist.</p>
           <div className="row-wrap">
-            <button className="btn primary" onClick={() => setPicker(true)} disabled={watchlist.length === 0}>
+            <button className="btn primary" onClick={() => setPicker(true)} disabled={movieWatchlist.length === 0}>
               <Dices size={18} aria-hidden /> Pick a movie
             </button>
             <Link to="/movies/discover" className="btn">
@@ -110,9 +113,9 @@ export function Home() {
             <ul className="mini-list">
               {needsMyRating.slice(0, 4).map(({ m, w }) => (
                 <li key={m.id}>
-                  <button className="mini-row" onClick={() => openMovie(m.tmdbId, 'watched')}>
+                  <button className="mini-row" onClick={() => openMovie(m, 'watched')}>
                     <span>{m.title}</span>
-                    <span className="muted small">{w.watchedOn ? `watched ${formatDate(w.watchedOn, { day: 'numeric', month: 'short' })}` : 'watched'}</span>
+                    <span className="muted small">{w.watchedOn ? `${KIND[m.kind].watchedVerb} ${formatDate(w.watchedOn, { day: 'numeric', month: 'short' })}` : KIND[m.kind].watchedVerb}</span>
                     <ArrowRight size={16} aria-hidden />
                   </button>
                 </li>
@@ -131,7 +134,7 @@ export function Home() {
           {watchlist.length ? (
             <div className="poster-row">
               {watchlist.slice(0, 10).map((m) => (
-                <MovieCard key={m.id} meta={m} onOpen={() => openMovie(m.tmdbId)} />
+                <MovieCard key={m.id} meta={m} onOpen={() => openMovie(m)} />
               ))}
             </div>
           ) : (
@@ -151,7 +154,7 @@ export function Home() {
             </div>
             <div className="poster-row">
               {recentWatched.slice(0, 10).map(({ m, w }) => (
-                <MovieCard key={m.id} meta={m} onOpen={() => openMovie(m.tmdbId, 'watched')} caption={w.watchedOn ? formatDate(w.watchedOn, { day: 'numeric', month: 'short' }) : 'Date not recorded'} />
+                <MovieCard key={m.id} meta={m} onOpen={() => openMovie(m, 'watched')} caption={w.watchedOn ? formatDate(w.watchedOn, { day: 'numeric', month: 'short' }) : 'Date not recorded'} />
               ))}
             </div>
           </section>
@@ -168,6 +171,15 @@ export function Home() {
               </span>
               <span>
                 <strong>Movies</strong>
+                <small>Ready</small>
+              </span>
+            </Link>
+            <Link to="/series" className="module-tile live">
+              <span className="module-icon" style={{ background: 'var(--grape-soft)' }}>
+                <Tv size={20} aria-hidden />
+              </span>
+              <span>
+                <strong>Series</strong>
                 <small>Ready</small>
               </span>
             </Link>
@@ -189,7 +201,7 @@ export function Home() {
         </section>
       </div>
 
-      <RandomPicker open={picker} onClose={() => setPicker(false)} movies={watchlist} onOpenMovie={(id) => openMovie(id)} scopeNote={`Picking from all ${watchlist.length} movies on the watchlist`} />
+      <RandomPicker open={picker} onClose={() => setPicker(false)} movies={movieWatchlist} onOpenMovie={(id) => nav(`/movies/watchlist?m=${id}`)} scopeNote={`Picking from all ${movieWatchlist.length} movies on the watchlist`} />
     </div>
   )
 }

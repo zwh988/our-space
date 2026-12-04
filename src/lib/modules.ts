@@ -1,9 +1,8 @@
-import { CalendarDays, CheckSquare, Heart, Images, PiggyBank, Tv, UtensilsCrossed, Wallet } from 'lucide-react'
+import { CalendarDays, CheckSquare, Heart, Images, PiggyBank, UtensilsCrossed, Wallet } from 'lucide-react'
 import type { ModuleInfo } from '../components/PlaceholderModule'
 
 // Planned modules (placeholders only — see docs/SPEC.md §2).
 export const MODULES: Record<string, ModuleInfo> = {
-  series: { key: 'series', name: 'Series', icon: Tv, color: 'var(--paper-2)', blurb: 'Keep track of the shows you’re watching together.', plans: ['Shared series watchlist', 'Episode progress', 'Completion history'] },
   food: { key: 'food', name: 'Food places', icon: UtensilsCrossed, color: 'var(--paper-2)', blurb: 'Places to try and places you loved.', plans: ['Places to try', 'Visited places', 'Individual ratings and reviews'] },
   dates: { key: 'dates', name: 'Date ideas', icon: Heart, color: 'var(--paper-2)', blurb: 'A jar of ideas for your next date.', plans: ['Save and organise ideas', 'Mark completed dates'] },
   memories: { key: 'memories', name: 'Memories', icon: Images, color: 'var(--paper-2)', blurb: 'Photos, milestones and moments.', plans: ['Photo albums', 'Milestones', 'Shared experiences'] },
@@ -14,7 +13,7 @@ export const MODULES: Record<string, ModuleInfo> = {
 }
 
 export const SECTION_MODULES = {
-  explore: ['series', 'food', 'dates', 'memories'],
+  explore: ['food', 'dates', 'memories'],
   plans: ['calendar', 'tasks'],
   household: ['expenses', 'budgets'],
 } as const

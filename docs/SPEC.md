@@ -46,13 +46,20 @@ It should feel personal, colourful and fun rather than like productivity softwar
 | C | Okay — mixed feelings |
 | D | Poor — didn't enjoy it |
 
+### Series (added after the first release)
+
+Works like Movies, with no episode tracking (decided 2026-12-04: only whether you've finished it matters).
+- **Discover:** search TMDB TV; trending series; detail shows years aired (e.g. 2019–2023 or 2021–present), number of seasons and episodes, and whether the show has ended, been cancelled or is still running.
+- **Watchlist:** the same shared list, filters and random picker as movies. "Shortest first" becomes "Fewest episodes"; there's no length filter.
+- **Finished:** the series' version of Watched. It records when you finished the show (date optional, can be logged retroactively), and you can finish it again for a rewatch.
+- **Ratings:** one S–D tier and optional review per person for the whole show.
+
 ### Future modules: placeholders only
 
 Visible in navigation / module overview with a consistent "planned" treatment and a short description; no half-built database tables.
 
 | Module | Intended functionality |
 |---|---|
-| Series | Watchlist, episode progress, completion history |
 | Food places | Places to try, visited, individual ratings and reviews |
 | Date ideas | Save, organise, mark completed |
 | Calendar | Shared events and reminders |
@@ -73,7 +80,7 @@ Visible in navigation / module overview with a consistent "planned" treatment an
 Conventional app navigation (no virtual-house navigation):
 
 1. **Home** — overview, recent movies, shortcuts, upcoming features.
-2. **Movies** — Discover · Watchlist · Watched.
+2. **Watch** — a Movies / Series switch, then Discover · Watchlist · Watched (Finished for series).
 3. **Explore** — future food, date ideas, other discovery.
 4. **Plans** — future calendar and tasks.
 5. **Household** — future expenses, budgets, household management.
@@ -124,7 +131,8 @@ Household · Household members (user, display name, avatar) · Movies (one per h
 1. **Foundation** — project, Supabase, auth, household membership and access rules, responsive navigation and visual foundations.
 2. **Movies** — TMDB search, details, watchlist, watched history, ratings and reviews, filters and sorting, random picker.
 3. **Polish** — empty/loading/error states, responsive refinement, two-account sync testing, device testing (Fold7, iPad, desktop), PWA install.
-4. **Expansion** — further modules, wall-display mode, customisation, notifications/integrations.
+4. **Series** — done (2026-12-04).
+5. **Expansion** — further modules, wall-display mode, customisation, notifications/integrations.
 
 ## 10. Out of scope for release 1
 

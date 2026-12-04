@@ -10,6 +10,7 @@ import type { Backend } from './backend'
 function rowToMovie(r: any): Movie {
   return {
     id: r.id,
+    kind: r.media_type === 'tv' ? 'tv' : 'movie',
     tmdbId: r.tmdb_id,
     title: r.title,
     originalTitle: r.original_title,
@@ -23,12 +24,17 @@ function rowToMovie(r: any): Movie {
     runtime: r.runtime,
     originalLanguage: r.original_language,
     tmdbRating: r.tmdb_rating === null ? null : Number(r.tmdb_rating),
+    seasonCount: r.season_count,
+    episodeCount: r.episode_count,
+    lastAirYear: r.last_air_year,
+    showStatus: r.show_status,
     createdAt: r.created_at,
   }
 }
 
 function metaToRow(m: MovieMeta) {
   return {
+    media_type: m.kind,
     tmdb_id: m.tmdbId,
     title: m.title,
     original_title: m.originalTitle ?? null,
@@ -42,6 +48,10 @@ function metaToRow(m: MovieMeta) {
     runtime: m.runtime ?? null,
     original_language: m.originalLanguage ?? null,
     tmdb_rating: m.tmdbRating ?? null,
+    season_count: m.seasonCount ?? null,
+    episode_count: m.episodeCount ?? null,
+    last_air_year: m.lastAirYear ?? null,
+    show_status: m.showStatus ?? null,
   }
 }
 
@@ -63,11 +73,11 @@ export function createSupabaseBackend(): Backend {
   /** Returns the household's movie id for this TMDB movie, creating it once if needed. */
   async function ensureMovie(householdId: string, meta: MovieMeta): Promise<string> {
     const existing = check(
-      await sb().from('movies').select('id').eq('household_id', householdId).eq('tmdb_id', meta.tmdbId).maybeSingle(),
+      await sb().from('movies').select('id').eq('household_id', householdId).eq('media_type', meta.kind).eq('tmdb_id', meta.tmdbId).maybeSingle(),
     ) as { id: string } | null
     if (existing) {
-      // Refresh metadata when we have richer details (e.g. runtime) than what is stored.
-      if (meta.runtime) await sb().from('movies').update(metaToRow(meta)).eq('id', existing.id)
+      // Refresh metadata when we have richer details (e.g. runtime, season count) than what is stored.
+      if (meta.runtime || meta.seasonCount) await sb().from('movies').update(metaToRow(meta)).eq('id', existing.id)
       return existing.id
     }
     const me = await uid()
@@ -80,7 +90,7 @@ export function createSupabaseBackend(): Backend {
       // The other partner may have added it at the same moment.
       if (res.error.code === '23505') {
         const again = check(
-          await sb().from('movies').select('id').eq('household_id', householdId).eq('tmdb_id', meta.tmdbId).single(),
+          await sb().from('movies').select('id').eq('household_id', householdId).eq('media_type', meta.kind).eq('tmdb_id', meta.tmdbId).single(),
         ) as { id: string }
         return again.id
       }

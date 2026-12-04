@@ -5,7 +5,8 @@ import type { Movie } from '../lib/types'
 import { formatDate, formatRuntime } from '../lib/format'
 import { useCollection } from '../state/Collection'
 import { useSession } from '../state/Session'
-import { useMovieDetail, useQueryState } from '../state/useParams'
+import { useKind, useMovieDetail, useQueryState } from '../state/useParams'
+import { KIND, seasonsLabel, yearsLabel } from '../lib/media'
 import { MovieCard } from '../components/MovieCard'
 import { Poster } from '../components/Poster'
 import { PixelAvatar } from '../components/PixelAvatar'
@@ -22,10 +23,15 @@ const SORTS = {
   short: 'Shortest first',
 } as const
 type SortKey = keyof typeof SORTS
+// Series have no single running time; "shortest" means fewest episodes instead.
+const SORT_LABEL = (k: SortKey, isTv: boolean) => (k === 'short' && isTv ? 'Fewest episodes' : k.startsWith('year') && isTv ? SORTS[k].replace('release', 'first') : SORTS[k])
 
 const LENGTHS = { any: 'Any length', '100': 'Under 1h40', '120': 'Under 2h', '150': 'Under 2h30' } as const
 
 export function Watchlist() {
+  const kind = useKind()
+  const K = KIND[kind]
+  const isTv = kind === 'tv'
   const c = useCollection()
   const { me, partner, memberById, user } = useSession()
   const { open } = useMovieDetail()
@@ -46,9 +52,9 @@ export function Watchlist() {
     () =>
       c.data.watchlist
         .map((e) => ({ e, m: c.movie(e.movieId) }))
-        .filter((x): x is { e: typeof x.e; m: Movie } => !!x.m),
+        .filter((x): x is { e: typeof x.e; m: Movie } => !!x.m && x.m.kind === kind),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [c.data],
+    [c.data, kind],
   )
   const genres = useMemo(() => [...new Set(items.flatMap((x) => x.m.genres))].sort(), [items])
 
@@ -57,7 +63,7 @@ export function Watchlist() {
       ({ e, m }) =>
         (!genre || m.genres.includes(genre)) &&
         (!who || e.addedBy === who) &&
-        (len === 'any' || (m.runtime != null && m.runtime < Number(len))),
+        (isTv || len === 'any' || (m.runtime != null && m.runtime < Number(len))),
     )
     const s = sort as SortKey
     out.sort((a, b) => {
@@ -71,15 +77,15 @@ export function Watchlist() {
         case 'year-old':
           return (a.m.releaseYear ?? 9999) - (b.m.releaseYear ?? 9999)
         case 'short':
-          return (a.m.runtime ?? 9999) - (b.m.runtime ?? 9999)
+          return isTv ? (a.m.episodeCount ?? 9999) - (b.m.episodeCount ?? 9999) : (a.m.runtime ?? 9999) - (b.m.runtime ?? 9999)
         default:
           return b.e.addedAt.localeCompare(a.e.addedAt)
       }
     })
     return out
-  }, [items, genre, who, len, sort])
+  }, [items, genre, who, len, sort, isTv])
 
-  const activeFilters = [genre, who, len !== 'any' ? len : ''].filter(Boolean).length
+  const activeFilters = [genre, who, !isTv && len !== 'any' ? len : ''].filter(Boolean).length
 
   if (!c.loaded) return <Loading label="Loading watchlist" />
 
@@ -89,7 +95,7 @@ export function Watchlist() {
         art={<PopcornArt />}
         title="The watchlist is empty"
         action={
-          <Link to="/movies/discover" className="btn primary">
+          <Link to={`/${K.path}/discover`} className="btn primary">
             Find something to watch
           </Link>
         }
@@ -109,9 +115,9 @@ export function Watchlist() {
         <label className="select-wrap">
           <span className="sr-only">Sort</span>
           <select value={sort} onChange={(e) => setSort(e.target.value)}>
-            {Object.entries(SORTS).map(([k, v]) => (
+            {(Object.keys(SORTS) as SortKey[]).map((k) => (
               <option key={k} value={k}>
-                {v}
+                {SORT_LABEL(k, isTv)}
               </option>
             ))}
           </select>
@@ -149,7 +155,7 @@ export function Watchlist() {
               {partner && <option value={partner.userId}>{partner.displayName}</option>}
             </select>
           </label>
-          <label className="field inline">
+          {!isTv && <label className="field inline">
             <span>Length</span>
             <select value={len} onChange={(e) => setLen(e.target.value)}>
               {Object.entries(LENGTHS).map(([k, v]) => (
@@ -158,7 +164,7 @@ export function Watchlist() {
                 </option>
               ))}
             </select>
-          </label>
+          </label>}
           {activeFilters > 0 && (
             <button
               className="btn ghost small"
@@ -175,11 +181,11 @@ export function Watchlist() {
       )}
 
       <p className="result-count">
-        {filtered.length === items.length ? `${items.length} movies` : `${filtered.length} of ${items.length} movies`}
+        {filtered.length === items.length ? `${items.length} ${countWord(items.length, K)}` : `${filtered.length} of ${items.length} ${K.many}`}
       </p>
 
       {filtered.length === 0 ? (
-        <EmptyState art={<PopcornArt />} title="No movies match these filters" />
+        <EmptyState art={<PopcornArt />} title={`No ${K.many} match these filters`} />
       ) : view === 'grid' ? (
         <div className="poster-grid">
           {filtered.map(({ m }) => (
@@ -198,7 +204,7 @@ export function Watchlist() {
                   </span>
                   <span className="movie-row-main">
                     <strong>{m.title}</strong>
-                    <span className="muted">{[m.releaseYear, formatRuntime(m.runtime), m.genres.slice(0, 3).join(', ')].filter(Boolean).join(' · ')}</span>
+                    <span className="muted">{[yearsLabel(m), isTv ? seasonsLabel(m) : formatRuntime(m.runtime), m.genres.slice(0, 3).join(', ')].filter(Boolean).join(' · ')}</span>
                   </span>
                   <span className="movie-row-side">
                     {by && <PixelAvatar avatar={by.avatar} size={24} title={`Added by ${by.displayName}${by.userId === user?.id ? ' (you)' : ''}`} />}
@@ -216,8 +222,10 @@ export function Watchlist() {
         onClose={() => setPicker(false)}
         movies={filtered.map((x) => x.m)}
         onOpenMovie={open}
-        scopeNote={activeFilters ? `Picking from ${filtered.length} filtered movies` : `Picking from all ${filtered.length} movies on the watchlist`}
+        scopeNote={activeFilters ? `Picking from ${filtered.length} filtered ${K.many}` : `Picking from all ${filtered.length} ${K.many} on the watchlist`}
       />
     </section>
   )
 }
+
+const countWord = (n: number, K: (typeof KIND)[keyof typeof KIND]) => (n === 1 ? K.one : K.many)

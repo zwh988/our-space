@@ -1,7 +1,11 @@
 export type Tier = 'S' | 'A' | 'B' | 'C' | 'D'
 
-/** Movie metadata as it comes from TMDB (or the demo catalogue). */
+/** What kind of title an item is. Both kinds share the same tables and screens. */
+export type MediaKind = 'movie' | 'tv'
+
+/** Title metadata (a movie or a series) as it comes from TMDB (or the demo catalogue). */
 export interface MovieMeta {
+  kind: MediaKind
   tmdbId: number
   title: string
   originalTitle?: string | null
@@ -15,6 +19,11 @@ export interface MovieMeta {
   runtime?: number | null
   originalLanguage?: string | null
   tmdbRating?: number | null
+  /** Series only. releaseDate/releaseYear hold the first air date. */
+  seasonCount?: number | null
+  episodeCount?: number | null
+  lastAirYear?: number | null
+  showStatus?: string | null
 }
 
 /** A movie stored in the household's collection. */

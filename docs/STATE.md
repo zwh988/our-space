@@ -3,6 +3,12 @@
 _Last updated: 2026-12-04_
 
 ## Latest changes
+- **Series** (2026-12-04): the Movies tab is now **Watch**, with a Movies / Series switch. There is no episode tracking, by the owner's choice: a series is either on the watchlist or finished. Each person gives it one S–D rating for the whole show.
+  - Schema: migration `20261204150000_series.sql` adds `media_type` and the series columns to `movies`, and changes uniqueness to include the kind. `npm run test:db` now runs 44 checks, all passing.
+  - The TMDB proxy allows `search/tv`, `tv/{id}`, `genre/tv/list` and `trending/tv/*`.
+  - Verified in demo mode at desktop and 344 px: watchlist, detail, mark finished, the Finished tab, search, and the switch keeping the sub-tab.
+  - **Not yet applied to the hosted project:** the migration and the function redeploy need the owner. Push the front-end only after the migration, because the client filters on `media_type`. Not checked against real TMDB TV data.
+  - `.claude/launch.json` has a `demo` server (port 5174, `--mode demo`).
 - **Deployed:** repo https://github.com/zwh988/our-space, live at https://zwh988.github.io/our-space/ (GitHub Pages via Actions). The Pages source is GitHub Actions, and the repository *variables* `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are set. Verified live: the sign-in page loads against the hosted project with no console errors. The deploy now fails, rather than publishing demo mode or a broken build, if either variable is missing or holds more than the bare value (for example `NAME = value`). Commits use the GitHub noreply address, set in this repo's local git config, so no personal email is published.
 - **Usernames instead of emails:** sign-in asks for a username, which `src/lib/login.ts` maps to `<username>@<VITE_LOGIN_EMAIL_DOMAIN>` (default `our-space.invalid`, which can never receive mail). A full email still works for older accounts. Existing hosted accounts need their email changed to the username form.
 - **Hosted project live** (`klbiuyxihsqfqpxtsghh`, Tokyo): all 4 migrations applied. The initial migration no longer uses pgcrypto, which isn't on the search path on hosted Supabase; the test harness no longer loads it either. Verified live: `keepalive()` returns ok; signed-out callers get 401 on tables and RPCs; sign-ups are disabled.

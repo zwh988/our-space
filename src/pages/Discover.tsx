@@ -1,15 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
 import { History, Search, X } from 'lucide-react'
 import type { MovieMeta } from '../lib/types'
-import { searchMovies, trendingMovies, tmdbSource } from '../lib/tmdb'
+import { searchTitles, trendingTitles, tmdbSource } from '../lib/tmdb'
+import { KIND } from '../lib/media'
 import { errorMessage } from '../lib/format'
-import { useQueryState, useMovieDetail } from '../state/useParams'
+import { useKind, useQueryState, useMovieDetail } from '../state/useParams'
 import { useCollection } from '../state/Collection'
 import { MovieCard } from '../components/MovieCard'
 import { EmptyState } from '../components/EmptyState'
 import { CloudArt, Loading, SearchArt } from '../components/Illustrations'
 
 export function Discover() {
+  const kind = useKind()
+  const K = KIND[kind]
   const [q, setQ] = useQueryState('q')
   const [logMode] = useQueryState('log')
   const [input, setInput] = useState(q)
@@ -39,10 +42,10 @@ export function Discover() {
 
   useEffect(() => {
     if (q || trending) return
-    trendingMovies()
+    trendingTitles(kind)
       .then(setTrending)
       .catch(() => setTrending([]))
-  }, [q, trending])
+  }, [q, trending, kind])
 
   useEffect(() => {
     if (!q) {
@@ -53,7 +56,7 @@ export function Discover() {
     const id = ++req.current
     setLoading(true)
     setError(null)
-    searchMovies(q, 1)
+    searchTitles(kind, q, 1)
       .then((r) => {
         if (id !== req.current) return
         setResults(r.results)
@@ -62,12 +65,12 @@ export function Discover() {
       })
       .catch((e) => id === req.current && setError(errorMessage(e)))
       .finally(() => id === req.current && setLoading(false))
-  }, [q, retry])
+  }, [q, retry, kind])
 
   const loadMore = async () => {
     setLoading(true)
     try {
-      const r = await searchMovies(q, page + 1)
+      const r = await searchTitles(kind, q, page + 1)
       setResults((prev) => [...prev, ...r.results.filter((m) => !prev.some((p) => p.tmdbId === m.tmdbId))])
       setPage(r.page)
     } catch (e) {
@@ -85,8 +88,8 @@ export function Discover() {
           type="search"
           inputMode="search"
           enterKeyHint="search"
-          placeholder="Search for a movie…"
-          aria-label="Search movies"
+          placeholder={K.searchPlaceholder}
+          aria-label={`Search ${K.many}`}
           value={input}
           onChange={(e) => setInput(e.target.value)}
         />
@@ -96,12 +99,12 @@ export function Discover() {
           </button>
         )}
       </form>
-      {tmdbSource() === 'demo' && <p className="muted small">Demo mode searches a small built-in list of movies.</p>}
+      {tmdbSource() === 'demo' && <p className="muted small">Demo mode searches a small built-in list of {K.many}.</p>}
       {logMode && (
         <div className="tip">
           <History size={18} aria-hidden />
           <span>
-            <strong>Logging movies you’ve already seen:</strong> search, open a movie and tap <em>Already watched</em>. You can pick the date, or choose “Don’t remember”.
+            <strong>{kind === 'tv' ? 'Logging series you’ve already finished:' : 'Logging movies you’ve already seen:'}</strong> search, open one and tap <em>{K.already}</em>. You can pick the date, or choose “Don’t remember”.
           </span>
         </div>
       )}
@@ -116,7 +119,7 @@ export function Discover() {
         <>
           <h2 className="section-title">Trending this week</h2>
           {trending === null ? (
-            <Loading label="Loading trending movies" />
+            <Loading label={`Loading trending ${K.many}`} />
           ) : trending.length ? (
             <div className="poster-grid">
               {trending.map((m) => (
@@ -135,7 +138,7 @@ export function Discover() {
         <>
           {error ? (
             <EmptyState art={<CloudArt label="Search failed" />} title="Search isn’t working right now" action={<button className="btn" onClick={() => setRetry((n) => n + 1)}>Try again</button>}>
-              {error}. Your saved movies aren’t affected.
+              {error}. Your saved {K.many} aren’t affected.
             </EmptyState>
           ) : loading && results.length === 0 ? (
             <Loading label="Searching" />
@@ -161,7 +164,7 @@ export function Discover() {
           )}
         </>
       )}
-      <p className="tmdb-credit small">Movie data and images from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+      <p className="tmdb-credit small">Movie and TV data and images from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
     </section>
   )
 }

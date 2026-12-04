@@ -30,12 +30,14 @@ function Gate() {
       <Routes>
         <Route element={<AppShell />}>
           <Route index element={<Home />} />
-          <Route path="movies" element={<MoviesLayout />}>
-            <Route index element={<Navigate to="watchlist" replace />} />
-            <Route path="discover" element={<Discover />} />
-            <Route path="watchlist" element={<Watchlist />} />
-            <Route path="watched" element={<Watched />} />
-          </Route>
+          {['movies', 'series'].map((path) => (
+            <Route key={path} path={path} element={<MoviesLayout />}>
+              <Route index element={<Navigate to="watchlist" replace />} />
+              <Route path="discover" element={<Discover />} />
+              <Route path="watchlist" element={<Watchlist />} />
+              <Route path="watched" element={<Watched />} />
+            </Route>
+          ))}
           <Route path="explore" element={<SectionPage section="explore" />} />
           <Route path="plans" element={<SectionPage section="plans" />} />
           <Route path="household" element={<SectionPage section="household" />} />
