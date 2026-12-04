@@ -1,0 +1,64 @@
+/* Design tokens — palette, type, spacing, radii. */
+:root {
+  /* Neutral theme (2026-12-04). Names are historical: --grape is the primary accent. */
+  --paper: #f5f4f1;
+  --paper-2: #ebe9e4;
+  --card: #ffffff;
+  --ink: #2a2a2e;
+  --ink-2: #5e5d63;
+  --ink-3: #8e8c93;
+  --line: #e2e0da;
+  --line-strong: #cdcac3;
+
+  --grape: #3f3e45;
+  --grape-dark: #2a2a2e;
+  --grape-soft: #e8e7e9;
+  --pink: #c9908f;
+  --pink-soft: #f2e8e6;
+  --mint: #86a897;
+  --mint-soft: #e5ede8;
+  --sun: #d6b874;
+  --sun-soft: #f3eee1;
+  --sky: #8fa5ba;
+  --sky-soft: #e6ebf0;
+  --tangerine: #c69c7e;
+  --danger: #b5473f;
+  --tape: rgba(214, 184, 116, 0.5);
+
+  --font-display: 'Fredoka', 'Nunito', system-ui, sans-serif;
+  --font-body: 'Nunito', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-pixel: 'Pixelify Sans', ui-monospace, monospace;
+
+  --r-sm: 10px;
+  --r-md: 16px;
+  --r-lg: 24px;
+  --shadow-sm: 0 1px 0 rgba(42, 42, 46, 0.06), 0 2px 6px rgba(42, 42, 46, 0.06);
+  --shadow-md: 0 2px 0 rgba(42, 42, 46, 0.08), 0 8px 24px rgba(42, 42, 46, 0.1);
+  --shadow-pop: 3px 3px 0 var(--ink);
+
+  --gap: 16px;
+  --page-pad: 16px;
+  --touch: 44px;
+
+  --nav-h: 64px; /* bottom bar height (compact) */
+  --rail-w: 88px; /* medium */
+  --side-w: 236px; /* expanded */
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+
+  color-scheme: light;
+}
+
+@media (min-width: 600px) {
+  :root {
+    --page-pad: 24px;
+    --gap: 20px;
+  }
+}
+@media (min-width: 1024px) {
+  :root {
+    --page-pad: 32px;
+  }
+}

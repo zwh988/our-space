@@ -1,0 +1,240 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { SUPABASE_ANON_KEY } from '../lib/config'
+import { getSupabase } from '../lib/supabase'
+import type { Collection, Membership, Movie, MovieMeta, Rating, SessionUser, WatchedRecord, WatchlistEntry } from '../lib/types'
+import type { Backend } from './backend'
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+
+function rowToMovie(r: any): Movie {
+  return {
+    id: r.id,
+    tmdbId: r.tmdb_id,
+    title: r.title,
+    originalTitle: r.original_title,
+    releaseDate: r.release_date,
+    releaseYear: r.release_year,
+    overview: r.overview,
+    tagline: r.tagline,
+    posterPath: r.poster_path,
+    backdropPath: r.backdrop_path,
+    genres: r.genres ?? [],
+    runtime: r.runtime,
+    originalLanguage: r.original_language,
+    tmdbRating: r.tmdb_rating === null ? null : Number(r.tmdb_rating),
+    createdAt: r.created_at,
+  }
+}
+
+function metaToRow(m: MovieMeta) {
+  return {
+    tmdb_id: m.tmdbId,
+    title: m.title,
+    original_title: m.originalTitle ?? null,
+    release_date: m.releaseDate || null,
+    release_year: m.releaseYear ?? null,
+    overview: m.overview ?? null,
+    tagline: m.tagline ?? null,
+    poster_path: m.posterPath ?? null,
+    backdrop_path: m.backdropPath ?? null,
+    genres: m.genres ?? [],
+    runtime: m.runtime ?? null,
+    original_language: m.originalLanguage ?? null,
+    tmdb_rating: m.tmdbRating ?? null,
+  }
+}
+
+function check<T>(res: { data: T; error: any }): T {
+  if (res.error) throw new Error(res.error.message || 'Request failed')
+  return res.data
+}
+
+export function createSupabaseBackend(): Backend {
+  const sb = () => getSupabase() as SupabaseClient
+
+  async function uid(): Promise<string> {
+    const { data } = await sb().auth.getSession()
+    const id = data.session?.user.id
+    if (!id) throw new Error('You are signed out')
+    return id
+  }
+
+  /** Returns the household's movie id for this TMDB movie, creating it once if needed. */
+  async function ensureMovie(householdId: string, meta: MovieMeta): Promise<string> {
+    const existing = check(
+      await sb().from('movies').select('id').eq('household_id', householdId).eq('tmdb_id', meta.tmdbId).maybeSingle(),
+    ) as { id: string } | null
+    if (existing) {
+      // Refresh metadata when we have richer details (e.g. runtime) than what is stored.
+      if (meta.runtime) await sb().from('movies').update(metaToRow(meta)).eq('id', existing.id)
+      return existing.id
+    }
+    const me = await uid()
+    const res = await sb()
+      .from('movies')
+      .insert({ ...metaToRow(meta), household_id: householdId, created_by: me })
+      .select('id')
+      .single()
+    if (res.error) {
+      // The other partner may have added it at the same moment.
+      if (res.error.code === '23505') {
+        const again = check(
+          await sb().from('movies').select('id').eq('household_id', householdId).eq('tmdb_id', meta.tmdbId).single(),
+        ) as { id: string }
+        return again.id
+      }
+      throw new Error(res.error.message)
+    }
+    return (res.data as { id: string }).id
+  }
+
+  return {
+    mode: 'supabase',
+
+    async getUser() {
+      const { data } = await sb().auth.getSession()
+      const u = data.session?.user
+      return u ? { id: u.id, email: u.email ?? null } : null
+    },
+
+    onAuthChange(cb) {
+      const { data } = sb().auth.onAuthStateChange((_e, session) => {
+        const u = session?.user
+        cb(u ? ({ id: u.id, email: u.email ?? null } satisfies SessionUser) : null)
+      })
+      return () => data.subscription.unsubscribe()
+    },
+
+    async signIn(email, password) {
+      const { error } = await sb().auth.signInWithPassword({ email, password })
+      if (error) throw new Error(error.message === 'Invalid login credentials' ? 'That email and password don’t match.' : error.message)
+    },
+
+    async signOut() {
+      await sb().auth.signOut()
+    },
+
+    async getMembership(): Promise<Membership | null> {
+      const me = await uid()
+      const mine = check(await sb().from('household_members').select('household_id').eq('user_id', me).maybeSingle()) as
+        | { household_id: string }
+        | null
+      if (!mine) return null
+      const [h, members] = await Promise.all([
+        sb().from('households').select('id,name,invite_code').eq('id', mine.household_id).single(),
+        sb().from('household_members').select('user_id,display_name,avatar').eq('household_id', mine.household_id).order('joined_at'),
+      ])
+      const hh = check(h) as any
+      return {
+        household: { id: hh.id, name: hh.name, inviteCode: hh.invite_code },
+        members: (check(members) as any[]).map((m) => ({ userId: m.user_id, displayName: m.display_name, avatar: m.avatar })),
+      }
+    },
+
+    async createHousehold(name, displayName, avatar) {
+      check(await sb().rpc('create_household', { p_name: name, p_display_name: displayName, p_avatar: avatar }))
+    },
+
+    async joinHousehold(code, displayName, avatar) {
+      check(await sb().rpc('join_household', { p_invite_code: code, p_display_name: displayName, p_avatar: avatar }))
+    },
+
+    async updateProfile(householdId, displayName, avatar) {
+      const me = await uid()
+      check(
+        await sb()
+          .from('household_members')
+          .update({ display_name: displayName, avatar })
+          .eq('household_id', householdId)
+          .eq('user_id', me),
+      )
+    },
+
+    async loadCollection(householdId): Promise<Collection> {
+      const [movies, wl, wd, rt] = await Promise.all([
+        sb().from('movies').select('*').eq('household_id', householdId),
+        sb().from('watchlist_entries').select('id,movie_id,added_by,added_at').eq('household_id', householdId),
+        sb().from('watched_records').select('id,movie_id,watched_on,added_by,created_at').eq('household_id', householdId),
+        sb().from('movie_ratings').select('id,movie_id,user_id,tier,review,updated_at').eq('household_id', householdId),
+      ])
+      return {
+        movies: (check(movies) as any[]).map(rowToMovie),
+        watchlist: (check(wl) as any[]).map(
+          (r): WatchlistEntry => ({ id: r.id, movieId: r.movie_id, addedBy: r.added_by, addedAt: r.added_at }),
+        ),
+        watched: (check(wd) as any[]).map(
+          (r): WatchedRecord => ({ id: r.id, movieId: r.movie_id, watchedOn: r.watched_on, addedBy: r.added_by, createdAt: r.created_at }),
+        ),
+        ratings: (check(rt) as any[]).map(
+          (r): Rating => ({ id: r.id, movieId: r.movie_id, userId: r.user_id, tier: r.tier, review: r.review, updatedAt: r.updated_at }),
+        ),
+      }
+    },
+
+    async addToWatchlist(householdId, meta) {
+      const movieId = await ensureMovie(householdId, meta)
+      const me = await uid()
+      const res = await sb().from('watchlist_entries').insert({ household_id: householdId, movie_id: movieId, added_by: me })
+      if (res.error && res.error.code !== '23505') throw new Error(res.error.message) // already on the list is fine
+    },
+
+    async removeFromWatchlist(entryId) {
+      check(await sb().from('watchlist_entries').delete().eq('id', entryId))
+    },
+
+    async markWatched(householdId, meta, watchedOn) {
+      const movieId = await ensureMovie(householdId, meta)
+      const me = await uid()
+      check(await sb().from('watched_records').insert({ household_id: householdId, movie_id: movieId, watched_on: watchedOn, added_by: me }))
+      check(await sb().from('watchlist_entries').delete().eq('household_id', householdId).eq('movie_id', movieId))
+    },
+
+    async updateWatched(recordId, watchedOn) {
+      check(await sb().from('watched_records').update({ watched_on: watchedOn }).eq('id', recordId))
+    },
+
+    async deleteWatched(recordId) {
+      check(await sb().from('watched_records').delete().eq('id', recordId))
+    },
+
+    async saveRating(householdId, meta, tier, review) {
+      const movieId = await ensureMovie(householdId, meta)
+      const me = await uid()
+      check(
+        await sb()
+          .from('movie_ratings')
+          .upsert({ household_id: householdId, movie_id: movieId, user_id: me, tier, review }, { onConflict: 'movie_id,user_id' }),
+      )
+    },
+
+    async deleteRating(movieId) {
+      const me = await uid()
+      check(await sb().from('movie_ratings').delete().eq('movie_id', movieId).eq('user_id', me))
+    },
+
+    async authHeaders() {
+      const { data } = await sb().auth.getSession()
+      const token = data.session?.access_token
+      if (!token) throw new Error('You are signed out')
+      return { Authorization: `Bearer ${token}`, apikey: SUPABASE_ANON_KEY }
+    },
+
+    subscribe(householdId, onChange, onStatus) {
+      onStatus('connecting')
+      const filter = `household_id=eq.${householdId}`
+      const channel = sb().channel(`household-${householdId}`)
+      for (const table of ['movies', 'watchlist_entries', 'watched_records', 'movie_ratings', 'household_members']) {
+        channel.on('postgres_changes', { event: '*', schema: 'public', table, filter }, () => onChange())
+        // Deletes can't be filtered by column, so listen for them separately.
+        channel.on('postgres_changes', { event: 'DELETE', schema: 'public', table }, () => onChange())
+      }
+      channel.subscribe((status) => {
+        if (status === 'SUBSCRIBED') onStatus('live')
+        else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') onStatus('paused')
+      })
+      return () => {
+        void sb().removeChannel(channel)
+      }
+    },
+  }
+}

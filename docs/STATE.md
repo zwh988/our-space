@@ -1,0 +1,56 @@
+# Project state
+
+_Last updated: 2026-12-04_
+
+## Latest changes
+- **Hosted project live** (`klbiuyxihsqfqpxtsghh`, Tokyo): all 4 migrations applied. The initial migration no longer uses pgcrypto, which isn't on the search path on hosted Supabase; the test harness no longer loads it either. Verified live: `keepalive()` returns ok; signed-out callers get 401 on tables and RPCs; sign-ups are disabled.
+- **TMDB proxy hardening:** the gateway's `verify_jwt` accepts the public publishable key, so the function now also checks for a real signed-in user via `/auth/v1/user`. This is written but **not yet deployed**: the CLI needs the owner's confirmation. `TMDB_READ_TOKEN` is not set yet.
+- `.env.local` holds the project URL and the publishable key (gitignored).
+- **Keep-alive:** migration `20261204140000_keepalive.sql` adds `public.keepalive()`, callable while signed out and reading no data. `.github/workflows/keepalive.yml` calls it daily and skips quietly until the repository variables exist. `npm run test:db` now runs 36 checks, all passing. Not yet run on GitHub.
+- **Supabase prep:** CLI pinned (`npx supabase`), `supabase/config.jsonc` (sign-ups off, `tmdb` requires a JWT), and migration `20261204130000_explicit_grants.sql` (explicit table grants; anon gets nothing). `npm run test:db` applies all migrations to an in-memory Postgres with a stub auth schema and runs 34 RLS/RPC checks: all pass. The hosted project itself has not been created yet.
+- **Neutral theme:** warm greys with a charcoal accent and muted tier colours. Token names in `styles/tokens.css` are unchanged (`--grape` is now the charcoal primary). The logo and icons were regenerated to match.
+- **Past viewings:** an "Already watched" button on movies not in the collection; a date chooser with Today / Yesterday / Pick a date / Don't remember; a "Log a past watch" entry on the Watched tab. Undated viewings group under "Date not recorded".
+- **Migration** `20261204120000_watched_date_optional.sql` makes `watched_records.watched_on` nullable.
+- The dev server (`.claude/launch.json`) listens on the LAN, so phones and tablets on the same Wi-Fi can open it.
+
+## Done
+- **Foundation:** Vite + React 19 + TypeScript PWA (`vite-plugin-pwa`, cached shell, TMDB image cache), self-hosted fonts, hash routing for any static host.
+- **Database:** `supabase/migrations/20261204000000_init.sql` covers households, members, movies, watchlist, watched records (rewatches allowed), and ratings (one per person per movie). It also adds RLS, the onboarding RPCs (create/join with an invite code, max 2 members) and the realtime publication, guarded so it is skipped when Realtime is absent.
+- **TMDB proxy:** `supabase/functions/tmdb` is read-only and allow-listed, and requires a signed-in user. The client calls it through the configurable `VITE_TMDB_PROXY_URL`.
+- **Data layer:** a `Backend` interface with Supabase and local-demo implementations. Only the data layer imports Supabase.
+- **State:**
+  - session state with a cached membership for offline use;
+  - collection state: offline cache, realtime and refresh-on-focus sync, and writes refused clearly when offline;
+  - toasts.
+- **UI:**
+  - sign-in, plus a demo person picker;
+  - onboarding (create or join a household);
+  - adaptive shell: bottom bar, icon rail or sidebar depending on width;
+  - Home: greeting, stats, picker, "waiting for your rating", recent rows, module overview;
+  - Movies: Discover (trending, search, load more), Watchlist (grid or list, sort, filters by genre / who added / length, random picker), Watched (grouped by month, sort by date / title / either person's tier, tier filter, "needs my rating");
+  - movie detail: add/remove, mark watched with a date, watched again, edit or delete viewings, both ratings with only your own editable;
+  - placeholder pages for Explore, Plans and Household;
+  - Settings: profile and avatar, invite code, tier legend, JSON export, TMDB attribution, sign out.
+- **Assets:**
+  - logo and app icons (`npm run icons`);
+  - six pixel-art avatars;
+  - S–D tier badges;
+  - illustrations for empty states, loading and errors (popcorn, ticket, magnifier, dice, cloud, clapperboard);
+  - scrapbook decor (tape, sparkles, hearts, pixel stars) and a paper grain texture.
+- **Deploy:** `.github/workflows/deploy.yml` builds and deploys to GitHub Pages using repository variables.
+
+## Verified (browser emulation, demo mode)
+- No horizontal overflow on any page at 344, 375, 768, 1024 and 1180 px wide. 344 px is a narrow Fold7 cover screen.
+- Fold/unfold mid-edit at 375 ↔ 880 px: the open movie, the selected tier and the typed review were all kept. The layout switched between a full-screen sheet and a side panel.
+- iPad portrait (820×1180) and landscape (1180×820): rail or sidebar, with list and detail side by side.
+- Flows checked: add to watchlist, save a rating (partner's rating untouched), random picker, search deep links. No console errors.
+
+## Not yet verified
+- Against a real Supabase project: RLS, the RPCs, realtime between two accounts, and the edge function. The SQL has not been executed yet.
+- On real hardware (Fold7, iPad), PWA installation, and iOS safe-area and standalone behaviour.
+- Exact Fold7 CSS viewport widths. The breakpoints assume about 344–412 px folded and about 750–880 px unfolded.
+
+## Known gaps / ideas
+- JS bundle is about 580 kB (170 kB gzipped). Route-level code splitting would help.
+- No automated tests yet.
+- Open spec decisions (SPEC §11): manual movie-entry fallback, notifications, final branding.

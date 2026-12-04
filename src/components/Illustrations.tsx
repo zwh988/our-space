@@ -1,0 +1,150 @@
+// Sticker-style illustrations: flat fills, thick ink outline, consistent 160×120 canvas.
+const INK = '#2a2a2e'
+const S = { stroke: INK, strokeWidth: 3, strokeLinejoin: 'round' as const, strokeLinecap: 'round' as const }
+
+function Frame({ children, label }: { children: React.ReactNode; label: string }) {
+  return (
+    <svg className="illustration" viewBox="0 0 160 120" role="img" aria-label={label}>
+      <ellipse cx="80" cy="110" rx="48" ry="6" fill={INK} opacity=".08" />
+      {children}
+    </svg>
+  )
+}
+
+const spark = (x: number, y: number, r = 6, fill = '#d6b874') => (
+  <path
+    d={`M${x} ${y - r} L${x + r * 0.3} ${y - r * 0.3} L${x + r} ${y} L${x + r * 0.3} ${y + r * 0.3} L${x} ${y + r} L${x - r * 0.3} ${y + r * 0.3} L${x - r} ${y} L${x - r * 0.3} ${y - r * 0.3}Z`}
+    fill={fill}
+    {...S}
+    strokeWidth={2}
+  />
+)
+
+/** Empty watchlist: an empty popcorn bucket. */
+export function PopcornArt() {
+  return (
+    <Frame label="An empty popcorn bucket">
+      <defs>
+        <clipPath id="bucket">
+          <path d="M50 42h60l-10 64H60Z" />
+        </clipPath>
+      </defs>
+      <g clipPath="url(#bucket)">
+        <rect x="40" y="40" width="80" height="70" fill="#fff" />
+        {[52, 72, 92].map((x) => (
+          <rect key={x} x={x} y="40" width="10" height="70" fill="#c9908f" />
+        ))}
+      </g>
+      <path d="M50 42h60l-10 64H60Z" fill="none" {...S} />
+      <ellipse cx="80" cy="42" rx="30" ry="6" fill="#f0e6cf" {...S} />
+      <circle cx="104" cy="22" r="6" fill="#f7f2e6" {...S} strokeWidth={2.5} />
+      <circle cx="58" cy="28" r="5" fill="#f7f2e6" {...S} strokeWidth={2.5} />
+      {spark(128, 30)}
+      {spark(34, 60, 5, '#6f6d78')}
+    </Frame>
+  )
+}
+
+/** Empty watched history: a ticket stub. */
+export function TicketArt() {
+  return (
+    <Frame label="A cinema ticket">
+      <g transform="rotate(-8 80 62)">
+        <path
+          d="M32 38h96v14a8 8 0 0 0 0 16v14H32V68a8 8 0 0 0 0-16Z"
+          fill="#d6b874"
+          {...S}
+        />
+        <path d="M104 40v40" stroke={INK} strokeWidth="2.5" strokeDasharray="4 5" />
+        <text x="68" y="66" textAnchor="middle" fontFamily="'Pixelify Sans', monospace" fontSize="15" fill={INK}>
+          ADMIT 2
+        </text>
+        <path d="M116 54l2.4 5 5.4.6-4 3.7 1.1 5.3-4.9-2.7-4.9 2.7 1.1-5.3-4-3.7 5.4-.6Z" fill="#c9908f" stroke={INK} strokeWidth="1.8" strokeLinejoin="round" />
+      </g>
+      {spark(36, 24)}
+      {spark(132, 96, 5, '#86a897')}
+    </Frame>
+  )
+}
+
+/** No search results: magnifier over a film strip. */
+export function SearchArt() {
+  return (
+    <Frame label="A magnifying glass">
+      <rect x="22" y="58" width="92" height="30" rx="4" fill="#8fa5ba" {...S} transform="rotate(-6 68 73)" />
+      {[30, 46, 62, 78, 94].map((x) => (
+        <rect key={x} x={x} y="62" width="8" height="5" rx="1" fill="#fff" transform="rotate(-6 68 73)" />
+      ))}
+      <path d="M108 78l22 22" stroke={INK} strokeWidth="9" strokeLinecap="round" />
+      <path d="M108 78l22 22" stroke="#6f6d78" strokeWidth="4" strokeLinecap="round" />
+      <circle cx="94" cy="62" r="24" fill="#eef1f4" fillOpacity=".85" {...S} />
+      <text x="94" y="71" textAnchor="middle" fontFamily="Fredoka, sans-serif" fontWeight="700" fontSize="26" fill="#6f6d78">
+        ?
+      </text>
+      {spark(130, 28)}
+    </Frame>
+  )
+}
+
+/** Random picker: two dice. */
+export function DiceArt() {
+  const pips = (pts: [number, number][]) => pts.map(([x, y], i) => <circle key={i} cx={x} cy={y} r="3.6" fill={INK} />)
+  return (
+    <Frame label="Two dice">
+      <g transform="rotate(-12 60 66)">
+        <rect x="36" y="42" width="46" height="46" rx="10" fill="#fff" {...S} />
+        {pips([[48, 54], [59, 65], [70, 76]])}
+      </g>
+      <g transform="rotate(10 104 62)">
+        <rect x="82" y="36" width="46" height="46" rx="10" fill="#c9908f" {...S} />
+        {pips([[94, 48], [116, 48], [94, 70], [116, 70], [105, 59]])}
+      </g>
+      {spark(30, 30)}
+      {spark(138, 98, 5, '#86a897')}
+    </Frame>
+  )
+}
+
+/** Offline / error: a cloud with an unplugged cable. */
+export function CloudArt({ label = 'A sleepy cloud' }: { label?: string }) {
+  return (
+    <Frame label={label}>
+      <path d="M44 80a18 18 0 0 1 4-35 24 24 0 0 1 45-6 20 20 0 0 1 23 20 15 15 0 0 1-3 30H48a9 9 0 0 1-4-9Z" fill="#fff" {...S} />
+      <path d="M66 62q4-4 8 0M88 62q4-4 8 0" fill="none" {...S} strokeWidth={2.5} />
+      <path d="M80 89v8q0 8-10 8H50" fill="none" {...S} />
+      <rect x="40" y="99" width="12" height="12" rx="2" fill="#d6b874" {...S} strokeWidth={2.5} />
+      <path d="M118 96h12M124 90v12" stroke="#c9908f" strokeWidth="3" strokeLinecap="round" transform="rotate(45 124 96)" />
+    </Frame>
+  )
+}
+
+/** Movies header: clapperboard. */
+export function ClapperArt() {
+  return (
+    <svg className="illustration clapper-art" viewBox="0 0 120 100" aria-hidden>
+      <rect x="18" y="40" width="84" height="50" rx="6" fill="#2a2a2e" />
+      <rect x="24" y="52" width="72" height="4" rx="2" fill="#f5f4f1" opacity=".5" />
+      <rect x="24" y="64" width="50" height="4" rx="2" fill="#f5f4f1" opacity=".5" />
+      <g transform="rotate(-14 18 36)">
+        <rect x="18" y="24" width="84" height="14" rx="3" fill="#fff" stroke={INK} strokeWidth="3" />
+        {[26, 46, 66, 86].map((x) => (
+          <path key={x} d={`M${x} 24l10 14h-8l-10-14Z`} fill={INK} />
+        ))}
+      </g>
+      {spark(104, 20, 7)}
+      {spark(10, 70, 5, '#c9908f')}
+    </svg>
+  )
+}
+
+/** Loading: three bouncing kernels. */
+export function Loading({ label = 'Loading' }: { label?: string }) {
+  return (
+    <div className="loading" role="status" aria-live="polite">
+      <span className="kernel" />
+      <span className="kernel" />
+      <span className="kernel" />
+      <span className="sr-only">{label}…</span>
+    </div>
+  )
+}

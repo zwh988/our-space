@@ -1,0 +1,19 @@
+node_modules
+dist
+dev-dist
+.env
+.env.local
+.env.*.local
+*.log
+.DS_Store
+
+# Supabase CLI local state
+supabase/.temp
+supabase/.branches
+
+# Claude Code personal settings
+.claude/settings.local.json
+
+# Private notes and passwords: never commit
+not for clanker eyes/
+*password*.txt

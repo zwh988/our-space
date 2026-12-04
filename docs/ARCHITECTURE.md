@@ -1,0 +1,96 @@
+# Architecture
+
+See `SPEC.md` for product requirements. This file explains how the code meets them.
+
+## Overview
+
+```
+Browser (React PWA, GitHub Pages)
+  UI (pages/, components/)
+    └─ state/ (Session, Collection, Toasts)       ← React state only, no backend imports
+         └─ data/backend.ts  — Backend interface  ← the only seam to storage
+              ├─ data/supabaseBackend.ts           (managed or self-hosted Supabase)
+              └─ data/demoBackend.ts               (local demo, this browser only)
+    lib/tmdb.ts — TMDB search/details via a proxy endpoint (or demo catalogue)
+
+Supabase project
+  Postgres + RLS          supabase/migrations/*.sql
+  Auth (GoTrue)           email + password, sign-ups disabled after the two accounts exist
+  Realtime                pushes changes to the partner's devices
+  Edge Function `tmdb`    supabase/functions/tmdb — read-only TMDB proxy holding the token;
+                          checks for a real user session itself (the gateway also lets the publishable key through)
+```
+
+## Backend coupling rules
+
+- Only `src/lib/supabase.ts` and `src/data/supabaseBackend.ts` import `@supabase/supabase-js`. `lib/tmdb.ts` calls the proxy with plain `fetch`, using `backend.authHeaders()` for the signed-in user's token.
+- UI and state code use domain types from `src/lib/types.ts` (camelCase) — never database rows.
+- The `Backend` interface is deliberately small and storage-agnostic, so a different backend (self-hosted Supabase needs no change at all; a plain Postgres + custom API would need a new implementation) can be swapped in.
+- Writes need a connection. Reads fall back to the last copy cached in `localStorage`, so saved movies stay viewable offline or when the backend/TMDB is down.
+
+## Database
+
+- Plain PostgreSQL tables, constraints, triggers and RLS policies.
+- Supabase-specific pieces used, all of which exist in self-hosted Supabase:
+  - `auth.users` (foreign keys) and `auth.uid()` (in RLS policies and RPCs);
+  - `authenticated` / `anon` roles;
+  - the `supabase_realtime` publication (its setup is skipped when absent).
+- Migrations are named `<timestamp>_<name>.sql` (Supabase CLI format).
+- Shared records carry `household_id`; personal contributions (ratings) carry `user_id` too. RLS: members read the household's rows; only authors edit their own ratings. A future "private" record type adds its own owner-only policy.
+- Onboarding goes through two `security definer` RPCs: `create_household` and `join_household` (invite code, max 2 members).
+- Poster/backdrop images are stored as **TMDB relative paths**, not full URLs, so the image host can change without a data migration. The same rule applies to future uploads: store storage-relative object paths, never absolute URLs containing a hostname.
+
+### Migrations
+
+- Location: `supabase/migrations/`, applied in filename order, never edited after being applied anywhere — add a new file instead.
+- Apply with the Supabase CLI (`npx supabase db push --remote` for the linked hosted project) or by running the files in the SQL editor in order.
+- The same files must recreate the schema on a fresh self-hosted instance.
+
+## Configuration
+
+| Variable | Where | Purpose |
+|---|---|---|
+| `VITE_SUPABASE_URL` | `.env.local` / CI variable | Backend API URL (managed or self-hosted) |
+| `VITE_SUPABASE_ANON_KEY` | `.env.local` / CI variable | Public anon key (safe in the browser; RLS protects data) |
+| `VITE_TMDB_PROXY_URL` | optional | TMDB proxy endpoint; defaults to `<VITE_SUPABASE_URL>/functions/v1/tmdb` |
+| `VITE_TMDB_READ_TOKEN` | `.env.local` only, dev | Optional direct TMDB access while developing; leave empty in production |
+| `BASE_PATH` | CI | Site base path, e.g. `/our-space/` on GitHub Pages |
+| `TMDB_READ_TOKEN` | Supabase function secret | TMDB token used by the proxy |
+
+No hosts, keys or project ids are hard-coded. With both Supabase variables empty, the app runs in demo mode.
+
+## Layout system (primary devices: Fold7 and iPad)
+
+- Breakpoints by available width (CSS media/container queries), never by device detection:
+  - **compact** < 600 px — Fold7 folded, phones: bottom tab bar, single column, detail as a full-screen sheet.
+  - **medium** 600–1023 px — Fold7 unfolded, iPad portrait, iPad split view: navigation rail, 2-column grids, list + detail side by side where it fits.
+  - **expanded** ≥ 1024 px — iPad landscape, desktop, future wall display: labelled side navigation, list + persistent detail panel, wider grids.
+  - Exact Fold7 CSS widths to be confirmed on hardware.
+- **State survives fold/rotate:** switching layouts changes CSS only; the React component tree stays the same, so nothing remounts. Navigation state (current section, open movie, search text, filters) lives in the URL, so it also survives reloads.
+- Touch: ≥ 44 px targets, hover effects only under `@media (hover: hover)`, safe-area insets, `dvh` units for full-height layouts.
+- Routing uses a hash router so the app works on any static host (GitHub Pages included) without server rewrites.
+
+## Keep-alive (managed Supabase free plan)
+
+Free projects pause after about a week of inactivity. `.github/workflows/keepalive.yml` calls `public.keepalive()` once a day via `POST /rest/v1/rpc/keepalive`, using the public publishable/anon key. The function returns `'ok'` and reads no data. It is the only thing signed-out callers may execute. Caveats: Supabase does not guarantee what counts as activity, and GitHub disables scheduled workflows in public repos after 60 days without commits. Neither applies once self-hosted.
+
+## Export and backup
+
+- **Database:** `pg_dump` against the project's connection string (Supabase dashboard → Connect), e.g.
+  `pg_dump --no-owner --no-privileges --schema=public "$DATABASE_URL" > backup.sql`.
+  `supabase db dump --data-only` also works. Auth users are in the `auth` schema; dump it separately if accounts should move too (password hashes move with it).
+- **Uploaded files:** none yet. When Storage is introduced (e.g. Memories), keep files in named buckets with relative paths in the database, so they can be copied with the Storage API / S3-compatible tools.
+- *(Proposed)* an in-app "Export our data (JSON)" button in Settings for a quick, human-readable copy.
+
+## Future migration to self-hosted Supabase (not in scope now)
+
+1. Stand up self-hosted Supabase (Docker) on the home server, with HTTPS on a stable hostname — the app is served over HTTPS, so an HTTP backend would be blocked as mixed content.
+2. Apply `supabase/migrations/*` in order to the new database.
+3. Copy data: `pg_dump` the `public` schema (and `auth` for existing accounts) from managed, restore into self-hosted. Keep the JWT secret consistent, or have both people sign in again.
+4. Deploy the `tmdb` edge function and set `TMDB_READ_TOKEN` on the new instance.
+5. Copy any Storage buckets.
+6. Change `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` in CI and redeploy the frontend. No code changes expected.
+   Disable or delete `.github/workflows/keepalive.yml`, which is no longer needed (the `keepalive()` function is harmless to keep).
+7. Consider: remote access (reverse proxy / tunnel), TLS renewal, backups of the home server, uptime (the PWA's offline read cache softens short outages), email delivery for auth if magic links/password resets are added.
+
+Not planned: running managed and self-hosted side by side or synchronising between them.

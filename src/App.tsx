@@ -1,0 +1,60 @@
+import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { SessionProvider, useSession } from './state/Session'
+import { CollectionProvider } from './state/Collection'
+import { ToastProvider } from './state/Toasts'
+import { AppShell } from './components/AppShell'
+import { Loading } from './components/Illustrations'
+import { SignIn } from './pages/SignIn'
+import { Onboarding } from './pages/Onboarding'
+import { Home } from './pages/Home'
+import { MoviesLayout } from './pages/MoviesLayout'
+import { Discover } from './pages/Discover'
+import { Watchlist } from './pages/Watchlist'
+import { Watched } from './pages/Watched'
+import { SectionPage } from './pages/SectionPage'
+import { Settings } from './pages/Settings'
+
+function Gate() {
+  const { ready, user, membership, membershipError } = useSession()
+  if (!ready) {
+    return (
+      <div className="splash">
+        <Loading label="Opening Our Space" />
+      </div>
+    )
+  }
+  if (!user) return <SignIn />
+  if (!membership) return <Onboarding error={membershipError} />
+  return (
+    <CollectionProvider>
+      <Routes>
+        <Route element={<AppShell />}>
+          <Route index element={<Home />} />
+          <Route path="movies" element={<MoviesLayout />}>
+            <Route index element={<Navigate to="watchlist" replace />} />
+            <Route path="discover" element={<Discover />} />
+            <Route path="watchlist" element={<Watchlist />} />
+            <Route path="watched" element={<Watched />} />
+          </Route>
+          <Route path="explore" element={<SectionPage section="explore" />} />
+          <Route path="plans" element={<SectionPage section="plans" />} />
+          <Route path="household" element={<SectionPage section="household" />} />
+          <Route path="settings" element={<Settings />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Route>
+      </Routes>
+    </CollectionProvider>
+  )
+}
+
+export default function App() {
+  return (
+    <HashRouter>
+      <ToastProvider>
+        <SessionProvider>
+          <Gate />
+        </SessionProvider>
+      </ToastProvider>
+    </HashRouter>
+  )
+}

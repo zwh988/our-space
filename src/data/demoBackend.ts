@@ -1,0 +1,247 @@
+import type { Collection, Membership, Movie, MovieMeta, Rating, SessionUser, WatchedRecord, WatchlistEntry } from '../lib/types'
+import type { Backend } from './backend'
+import { DEMO_CATALOGUE } from './demoCatalogue'
+
+/**
+ * Local demo backend: everything lives in this browser's localStorage.
+ * Two pretend partners; the signed-in one is kept per tab (sessionStorage),
+ * so two tabs can act as the two people and see each other's changes.
+ */
+
+const KEY = 'our-space-demo-v1'
+const USER_KEY = 'our-space-demo-user'
+
+export const DEMO_USERS: SessionUser[] = [
+  { id: 'demo-alex', email: 'alex@demo' },
+  { id: 'demo-sam', email: 'sam@demo' },
+]
+
+interface DemoDb extends Collection {
+  membership: Membership
+}
+
+const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2))
+const daysAgo = (n: number) => new Date(Date.now() - n * 86400000).toISOString()
+const dateAgo = (n: number) => daysAgo(n).slice(0, 10)
+
+function seed(): DemoDb {
+  const pick = (id: number) => DEMO_CATALOGUE.find((m) => m.tmdbId === id)!
+  const movies: Movie[] = []
+  const add = (id: number, ago: number) => {
+    const mv: Movie = { ...pick(id), id: uuid(), createdAt: daysAgo(ago) }
+    movies.push(mv)
+    return mv
+  }
+  const [a, s] = DEMO_USERS.map((u) => u.id)
+  const wl = [add(129, 1), add(545611, 3), add(438631, 6), add(313369, 9), add(4935, 12), add(1124, 20)]
+  const w1 = add(120467, 40)
+  const w2 = add(150540, 30)
+  const w3 = add(27205, 25)
+  const w4 = add(372058, 15)
+  const watched: WatchedRecord[] = [
+    { id: uuid(), movieId: w1.id, watchedOn: dateAgo(35), addedBy: a, createdAt: daysAgo(35) },
+    { id: uuid(), movieId: w2.id, watchedOn: dateAgo(22), addedBy: s, createdAt: daysAgo(22) },
+    { id: uuid(), movieId: w3.id, watchedOn: dateAgo(10), addedBy: a, createdAt: daysAgo(10) },
+    { id: uuid(), movieId: w4.id, watchedOn: dateAgo(2), addedBy: s, createdAt: daysAgo(2) },
+  ]
+  const r = (movieId: string, userId: string, tier: Rating['tier'], review: string | null, ago: number): Rating => ({
+    id: uuid(),
+    movieId,
+    userId,
+    tier,
+    review,
+    updatedAt: daysAgo(ago),
+  })
+  return {
+    membership: {
+      household: { id: 'demo-household', name: 'Our Space', inviteCode: 'DEMO2024' },
+      members: [
+        { userId: a, displayName: 'Alex', avatar: 'cat' },
+        { userId: s, displayName: 'Sam', avatar: 'frog' },
+      ],
+    },
+    movies,
+    watchlist: wl.map((mv, i): WatchlistEntry => ({ id: uuid(), movieId: mv.id, addedBy: i % 2 ? s : a, addedAt: mv.createdAt })),
+    watched,
+    ratings: [
+      r(w1.id, a, 'S', 'The pastel colours! Every frame looks like a cake box.', 34),
+      r(w1.id, s, 'A', 'Charming and fast. Want to rewatch for the details.', 33),
+      r(w2.id, s, 'S', 'Cried at the bing bong bit, not ashamed.', 21),
+      r(w2.id, a, 'B', null, 20),
+      r(w3.id, a, 'A', 'Still thinking about that ending.', 9),
+      r(w4.id, s, 'A', null, 1),
+    ],
+  }
+}
+
+function load(): DemoDb {
+  try {
+    const raw = localStorage.getItem(KEY)
+    if (raw) return JSON.parse(raw) as DemoDb
+  } catch {
+    /* fall through to a fresh seed */
+  }
+  const db = seed()
+  save(db)
+  return db
+}
+
+function save(db: DemoDb) {
+  localStorage.setItem(KEY, JSON.stringify(db))
+  window.dispatchEvent(new Event('our-space-demo-change'))
+}
+
+const authListeners = new Set<(u: SessionUser | null) => void>()
+
+function currentUser(): SessionUser | null {
+  const id = sessionStorage.getItem(USER_KEY)
+  return DEMO_USERS.find((u) => u.id === id) ?? null
+}
+
+function me(): string {
+  const u = currentUser()
+  if (!u) throw new Error('You are signed out')
+  return u.id
+}
+
+const wait = () => new Promise((r) => setTimeout(r, 120))
+
+function ensureMovie(db: DemoDb, meta: MovieMeta): Movie {
+  let mv = db.movies.find((m) => m.tmdbId === meta.tmdbId)
+  if (!mv) {
+    mv = { ...meta, id: uuid(), createdAt: new Date().toISOString() }
+    db.movies.push(mv)
+  }
+  return mv
+}
+
+export function createDemoBackend(): Backend {
+  return {
+    mode: 'demo',
+
+    async getUser() {
+      return currentUser()
+    },
+
+    onAuthChange(cb) {
+      authListeners.add(cb)
+      return () => authListeners.delete(cb)
+    },
+
+    async signIn(email) {
+      const u = DEMO_USERS.find((x) => x.email === email || x.id === email)
+      if (!u) throw new Error('Pick one of the demo people')
+      sessionStorage.setItem(USER_KEY, u.id)
+      authListeners.forEach((l) => l(u))
+    },
+
+    async signOut() {
+      sessionStorage.removeItem(USER_KEY)
+      authListeners.forEach((l) => l(null))
+    },
+
+    async getMembership() {
+      return load().membership
+    },
+
+    async createHousehold() {
+      /* demo household already exists */
+    },
+
+    async joinHousehold() {
+      /* demo household already exists */
+    },
+
+    async updateProfile(_hid, displayName, avatar) {
+      await wait()
+      const db = load()
+      const m = db.membership.members.find((x) => x.userId === me())
+      if (m) Object.assign(m, { displayName, avatar })
+      save(db)
+    },
+
+    async loadCollection() {
+      await wait()
+      const { movies, watchlist, watched, ratings } = load()
+      return { movies, watchlist, watched, ratings }
+    },
+
+    async addToWatchlist(_hid, meta) {
+      await wait()
+      const db = load()
+      const mv = ensureMovie(db, meta)
+      if (!db.watchlist.some((w) => w.movieId === mv.id)) {
+        db.watchlist.push({ id: uuid(), movieId: mv.id, addedBy: me(), addedAt: new Date().toISOString() })
+      }
+      save(db)
+    },
+
+    async removeFromWatchlist(entryId) {
+      await wait()
+      const db = load()
+      db.watchlist = db.watchlist.filter((w) => w.id !== entryId)
+      save(db)
+    },
+
+    async markWatched(_hid, meta, watchedOn) {
+      await wait()
+      const db = load()
+      const mv = ensureMovie(db, meta)
+      db.watched.push({ id: uuid(), movieId: mv.id, watchedOn, addedBy: me(), createdAt: new Date().toISOString() })
+      db.watchlist = db.watchlist.filter((w) => w.movieId !== mv.id)
+      save(db)
+    },
+
+    async updateWatched(recordId, watchedOn) {
+      await wait()
+      const db = load()
+      const rec = db.watched.find((w) => w.id === recordId)
+      if (rec) rec.watchedOn = watchedOn
+      save(db)
+    },
+
+    async deleteWatched(recordId) {
+      await wait()
+      const db = load()
+      db.watched = db.watched.filter((w) => w.id !== recordId)
+      save(db)
+    },
+
+    async saveRating(_hid, meta, tier, review) {
+      await wait()
+      const db = load()
+      const mv = ensureMovie(db, meta)
+      const uid = me()
+      const existing = db.ratings.find((r) => r.movieId === mv.id && r.userId === uid)
+      const now = new Date().toISOString()
+      if (existing) Object.assign(existing, { tier, review, updatedAt: now })
+      else db.ratings.push({ id: uuid(), movieId: mv.id, userId: uid, tier, review, updatedAt: now })
+      save(db)
+    },
+
+    async deleteRating(movieId) {
+      await wait()
+      const db = load()
+      const uid = me()
+      db.ratings = db.ratings.filter((r) => !(r.movieId === movieId && r.userId === uid))
+      save(db)
+    },
+
+    async authHeaders() {
+      return {}
+    },
+
+    subscribe(_hid, onChange, onStatus) {
+      onStatus('live')
+      const onStorage = (e: StorageEvent) => {
+        if (e.key === KEY) onChange()
+      }
+      window.addEventListener('storage', onStorage) // other tabs
+      return () => window.removeEventListener('storage', onStorage)
+    },
+  }
+}
+
+export function resetDemo() {
+  localStorage.removeItem(KEY)
+}

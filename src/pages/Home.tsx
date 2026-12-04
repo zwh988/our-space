@@ -1,0 +1,195 @@
+import { useMemo, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { ArrowRight, Bookmark, Dices, Eye, Film, Search, Star } from 'lucide-react'
+import type { Movie } from '../lib/types'
+import { useCollection } from '../state/Collection'
+import { useSession } from '../state/Session'
+import { MovieCard } from '../components/MovieCard'
+import { PixelAvatar } from '../components/PixelAvatar'
+import { RandomPicker } from '../components/RandomPicker'
+import { Heart, PixelStar, Sparkle, Tape } from '../components/Decor'
+import { MODULES } from '../lib/modules'
+import { compareWatchedDesc, formatDate } from '../lib/format'
+
+function greeting() {
+  const h = new Date().getHours()
+  return h < 5 ? 'Up late' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'
+}
+
+export function Home() {
+  const c = useCollection()
+  const { me, partner, membership, user } = useSession()
+  const nav = useNavigate()
+  const [picker, setPicker] = useState(false)
+  const openMovie = (tmdbId: number, tab = 'watchlist') => nav(`/movies/${tab}?m=${tmdbId}`)
+
+  const watchlist = useMemo(
+    () =>
+      [...c.data.watchlist]
+        .sort((a, b) => b.addedAt.localeCompare(a.addedAt))
+        .map((e) => c.movie(e.movieId))
+        .filter((m): m is Movie => !!m),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [c.data],
+  )
+
+  const recentWatched = useMemo(() => {
+    const seen = new Set<string>()
+    return [...c.data.watched]
+      .sort((a, b) => compareWatchedDesc(a.watchedOn, b.watchedOn) || b.createdAt.localeCompare(a.createdAt))
+      .filter((w) => (seen.has(w.movieId) ? false : (seen.add(w.movieId), true)))
+      .map((w) => ({ w, m: c.movie(w.movieId) }))
+      .filter((x): x is { w: typeof x.w; m: Movie } => !!x.m)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [c.data])
+
+  const needsMyRating = recentWatched.filter(({ m }) => !c.ratings(m.id).some((r) => r.userId === user?.id))
+  const watchedCount = recentWatched.length
+  const ratedCount = c.data.ratings.filter((r) => r.userId === user?.id).length
+
+  return (
+    <div className="page home">
+      <section className="hero paper">
+        <Tape className="hero-tape" />
+        <Sparkle className="hero-deco s1" size={22} />
+        <Heart className="hero-deco s2" size={20} />
+        <PixelStar className="hero-deco s3" size={16} color="var(--mint)" />
+        <div className="hero-people">
+          {me && <PixelAvatar avatar={me.avatar} size={64} title={me.displayName} />}
+          {partner ? (
+            <PixelAvatar avatar={partner.avatar} size={64} title={partner.displayName} />
+          ) : (
+            <Link to="/settings" className="partner-slot" aria-label="Invite your partner">
+              +
+            </Link>
+          )}
+        </div>
+        <div className="hero-text">
+          <p className="hero-hello">
+            {greeting()}, {me?.displayName ?? 'you'}!
+          </p>
+          <h1>{membership?.household.name}</h1>
+          <p className="muted">{partner ? `You and ${partner.displayName}` : 'Invite your partner from Settings to share this space.'}</p>
+        </div>
+        <div className="stats">
+          <Link to="/movies/watchlist" className="stat">
+            <Bookmark size={18} aria-hidden />
+            <b>{c.data.watchlist.length}</b>
+            <span>to watch</span>
+          </Link>
+          <Link to="/movies/watched" className="stat">
+            <Eye size={18} aria-hidden />
+            <b>{watchedCount}</b>
+            <span>watched</span>
+          </Link>
+          <Link to="/movies/watched?sort=mine" className="stat">
+            <Star size={18} aria-hidden />
+            <b>{ratedCount}</b>
+            <span>rated by you</span>
+          </Link>
+        </div>
+      </section>
+
+      <div className="home-grid">
+        <section className="card tonight">
+          <h2>Movie night?</h2>
+          <p className="muted">Can’t decide? Let the dice choose from your watchlist.</p>
+          <div className="row-wrap">
+            <button className="btn primary" onClick={() => setPicker(true)} disabled={watchlist.length === 0}>
+              <Dices size={18} aria-hidden /> Pick a movie
+            </button>
+            <Link to="/movies/discover" className="btn">
+              <Search size={18} aria-hidden /> Find movies
+            </Link>
+          </div>
+        </section>
+
+        {needsMyRating.length > 0 && (
+          <section className="card">
+            <h2>Waiting for your rating</h2>
+            <ul className="mini-list">
+              {needsMyRating.slice(0, 4).map(({ m, w }) => (
+                <li key={m.id}>
+                  <button className="mini-row" onClick={() => openMovie(m.tmdbId, 'watched')}>
+                    <span>{m.title}</span>
+                    <span className="muted small">{w.watchedOn ? `watched ${formatDate(w.watchedOn, { day: 'numeric', month: 'short' })}` : 'watched'}</span>
+                    <ArrowRight size={16} aria-hidden />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        <section className="card span-all">
+          <div className="card-head">
+            <h2>Recently added to the watchlist</h2>
+            <Link to="/movies/watchlist" className="link">
+              See all
+            </Link>
+          </div>
+          {watchlist.length ? (
+            <div className="poster-row">
+              {watchlist.slice(0, 10).map((m) => (
+                <MovieCard key={m.id} meta={m} onOpen={() => openMovie(m.tmdbId)} />
+              ))}
+            </div>
+          ) : (
+            <p className="muted">
+              Nothing yet — <Link to="/movies/discover">search for a movie</Link> to start your list.
+            </p>
+          )}
+        </section>
+
+        {recentWatched.length > 0 && (
+          <section className="card span-all">
+            <div className="card-head">
+              <h2>Recently watched</h2>
+              <Link to="/movies/watched" className="link">
+                History
+              </Link>
+            </div>
+            <div className="poster-row">
+              {recentWatched.slice(0, 10).map(({ m, w }) => (
+                <MovieCard key={m.id} meta={m} onOpen={() => openMovie(m.tmdbId, 'watched')} caption={w.watchedOn ? formatDate(w.watchedOn, { day: 'numeric', month: 'short' }) : 'Date not recorded'} />
+              ))}
+            </div>
+          </section>
+        )}
+
+        <section className="card span-all">
+          <div className="card-head">
+            <h2>Our modules</h2>
+          </div>
+          <div className="module-grid">
+            <Link to="/movies" className="module-tile live">
+              <span className="module-icon" style={{ background: 'var(--grape-soft)' }}>
+                <Film size={20} aria-hidden />
+              </span>
+              <span>
+                <strong>Movies</strong>
+                <small>Ready</small>
+              </span>
+            </Link>
+            {Object.values(MODULES).map((m) => {
+              const Icon = m.icon
+              return (
+                <div key={m.key} className="module-tile planned" aria-label={`${m.name}: planned`}>
+                  <span className="module-icon" style={{ background: m.color }}>
+                    <Icon size={20} aria-hidden />
+                  </span>
+                  <span>
+                    <strong>{m.name}</strong>
+                    <small>Planned</small>
+                  </span>
+                </div>
+              )
+            })}
+          </div>
+        </section>
+      </div>
+
+      <RandomPicker open={picker} onClose={() => setPicker(false)} movies={watchlist} onOpenMovie={(id) => openMovie(id)} scopeNote={`Picking from all ${watchlist.length} movies on the watchlist`} />
+    </div>
+  )
+}
