@@ -57,6 +57,7 @@ Works like Movies, with no episode tracking (decided 2026-12-04: only whether yo
 
 ### Food places (added 2026-12-04)
 
+- **Google is optional** (decision 2026-12-04): Google needs a billing account, so for now places are added by hand and Google search, details and photos are off. They come back with one build setting once billing and quota caps are set up. The rest of this section describes the module with Google on; the Maps links work either way.
 - **Find:** search Google Maps (Places API) from "Add a place"; picking a result fills in name, cuisine, area and price, which you can edit. Places that aren't on Google can be added by hand.
 - **To try / Visited:** a place is "to try" until you log a visit. Visits work like viewings: repeats allowed, date optional (Today / Yesterday / Pick a date / Don't remember), editable later. You can mark a place as already visited when adding it.
 - **Detail:** live from Google (needs a connection): up to 5 of Google's photos with each photographer credited, address, phone, website, opening hours, open now, and Google's star rating shown as Google's own number. "Open in Google Maps" and "Directions" links. Your own notes.

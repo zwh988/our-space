@@ -64,6 +64,7 @@ Supabase project
 | `VITE_TMDB_READ_TOKEN` | `.env.local` only, dev | Optional direct TMDB access while developing; leave empty in production |
 | `BASE_PATH` | CI | Site base path, e.g. `/our-space/` on GitHub Pages |
 | `TMDB_READ_TOKEN` | Supabase function secret | TMDB token used by the proxy |
+| `VITE_GOOGLE_PLACES` | `.env.local` / CI variable | `on` turns on Google search, live details and photos for Food places. Unset = off (current decision, since Google needs a billing account) |
 | `VITE_PLACES_PROXY_URL` | optional | Google Places proxy endpoint; defaults to `<VITE_SUPABASE_URL>/functions/v1/places` |
 | `GOOGLE_MAPS_API_KEY` | Supabase function secret | Google key used by the `places` proxy; restrict it to "Places API (New)" |
 
@@ -93,6 +94,8 @@ Free projects pause after about a week of inactivity. `.github/workflows/keepali
 - **In-app:** Settings → "Export our data" downloads one JSON file with movies, series, food places, visits, both people's ratings and reviews, and every review photo embedded as a data URL.
 
 ## Google Places costs
+
+Currently **off** (`VITE_GOOGLE_PLACES` unset): no Google calls are made, so there is nothing to pay. To turn it on: link billing to the Google Cloud project, enable Places API (New), set daily caps under APIs & Services → Places API (New) → Quotas (suggested: Autocomplete 300, GetPlace 30, GetPhotoMedia 30 per day), `npx supabase secrets set GOOGLE_MAPS_API_KEY=...`, `npx supabase functions deploy places`, then set the repository variable `VITE_GOOGLE_PLACES=on` and redeploy.
 
 Billed per request by Google (a billing account is required). With fixed field masks: autocomplete requests followed by a details call share a session; opening a place's detail is one details call (it includes contact info, hours and rating, which Google prices in a higher tier) plus up to 5 photo requests. Results are kept in memory for the visit, so reopening a place doesn't call Google again until the app reloads. For two people this should stay inside Google's free monthly usage, but set a daily quota cap on the Places API and a budget alert in Google Cloud.
 

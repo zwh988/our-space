@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ArrowLeft, CalendarCheck, Clock, ExternalLink, Globe, MapPin, Navigation, Pencil, Phone, RotateCcw, Star, Trash2, X } from 'lucide-react'
 import type { FoodPlace, FoodVisit } from '../lib/types'
-import { directionsLink, mapsLink, placeDetails, placePhotoUrl, type PlaceDetails, type PlacePhotoRef } from '../lib/places'
+import { directionsLink, googlePlacesEnabled, mapsLink, placeDetails, placePhotoUrl, type PlaceDetails, type PlacePhotoRef } from '../lib/places'
 import { errorMessage, formatDate, todayISO, watchedLabel } from '../lib/format'
 import { useFood } from '../state/Food'
 import { useSession } from '../state/Session'
@@ -73,7 +73,7 @@ function PlaceBody({ place, onGone }: { place: FoodPlace; onGone(): void }) {
   useEffect(() => {
     let alive = true
     setGoogleError(null)
-    if (!place.googlePlaceId) return
+    if (!place.googlePlaceId || !googlePlacesEnabled) return
     placeDetails(place.googlePlaceId)
       .then((d) => alive && setGoogle(d))
       .catch((e) => alive && setGoogleError(errorMessage(e)))
@@ -86,7 +86,7 @@ function PlaceBody({ place, onGone }: { place: FoodPlace; onGone(): void }) {
 
   return (
     <>
-      {place.googlePlaceId ? (
+      {place.googlePlaceId && googlePlacesEnabled ? (
         google ? (
           <GoogleGallery photos={google.photos.slice(0, GOOGLE_PHOTOS)} name={place.name} />
         ) : (
@@ -138,7 +138,7 @@ function PlaceBody({ place, onGone }: { place: FoodPlace; onGone(): void }) {
 
       {place.notes && <p className="overview place-notes">{place.notes}</p>}
 
-      {place.googlePlaceId && (
+      {place.googlePlaceId && googlePlacesEnabled && (
         <section className="google-info" aria-label="From Google Maps">
           {google ? (
             <>

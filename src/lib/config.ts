@@ -5,6 +5,11 @@ export const SUPABASE_ANON_KEY = (env.VITE_SUPABASE_ANON_KEY as string | undefin
 /** TMDB proxy endpoint. Defaults to the `tmdb` edge function on the configured Supabase instance. */
 export const TMDB_PROXY_URL =
   (env.VITE_TMDB_PROXY_URL as string | undefined)?.trim() || (SUPABASE_URL ? `${SUPABASE_URL.replace(/\/$/, '')}/functions/v1/tmdb` : '')
+/**
+ * Google Maps search and live details for Food places. Off unless set to `on`, because Google
+ * requires a billing account (decision 2026-12-04: run without Google for now).
+ */
+export const GOOGLE_PLACES = ['on', 'true', '1'].includes(((env.VITE_GOOGLE_PLACES as string | undefined) ?? '').trim().toLowerCase())
 /** Google Places proxy endpoint. Defaults to the `places` edge function on the configured Supabase instance. */
 export const PLACES_PROXY_URL =
   (env.VITE_PLACES_PROXY_URL as string | undefined)?.trim() || (SUPABASE_URL ? `${SUPABASE_URL.replace(/\/$/, '')}/functions/v1/places` : '')

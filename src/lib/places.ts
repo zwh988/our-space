@@ -1,4 +1,4 @@
-import { DEMO_MODE, PLACES_PROXY_URL } from './config'
+import { DEMO_MODE, GOOGLE_PLACES, PLACES_PROXY_URL } from './config'
 import { backend } from '../data/backend'
 import { DEMO_PLACE_DETAILS } from '../data/demoPlaces'
 
@@ -37,6 +37,9 @@ export interface PlaceDetails {
   hours: string[]
   photos: PlacePhotoRef[]
 }
+
+/** Whether Google search and live details are switched on for this build (VITE_GOOGLE_PLACES). */
+export const googlePlacesEnabled = GOOGLE_PLACES
 
 export const placesSource = (): 'proxy' | 'demo' => (DEMO_MODE ? 'demo' : 'proxy')
 

@@ -51,6 +51,8 @@ jobs:
           VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
           VITE_TMDB_PROXY_URL: ${{ vars.VITE_TMDB_PROXY_URL }}
           VITE_LOGIN_EMAIL_DOMAIN: ${{ vars.VITE_LOGIN_EMAIL_DOMAIN }}
+          VITE_GOOGLE_PLACES: ${{ vars.VITE_GOOGLE_PLACES }}
+          VITE_PLACES_PROXY_URL: ${{ vars.VITE_PLACES_PROXY_URL }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

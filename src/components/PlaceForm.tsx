@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, Check, MapPin, PenLine, Search } from 'lucide-react'
 import type { FoodPlace, FoodPlaceInput } from '../lib/types'
-import { cuisineFromType, newSessionToken, placeDetails, searchPlaces, type PlaceSuggestion } from '../lib/places'
+import { cuisineFromType, googlePlacesEnabled, newSessionToken, placeDetails, searchPlaces, type PlaceSuggestion } from '../lib/places'
 import { errorMessage } from '../lib/format'
 import { useFood } from '../state/Food'
 import { Dialog } from './Dialog'
@@ -19,7 +19,7 @@ function PlaceFields({ value, onChange }: { value: FoodPlaceInput; onChange(v: F
     <div className="place-fields">
       <label className="field">
         <span>Name</span>
-        <input value={value.name} onChange={(e) => set({ name: e.target.value })} maxLength={120} required />
+        <input value={value.name} onChange={(e) => set({ name: e.target.value })} maxLength={120} required placeholder="Where is it?" />
       </label>
       <div className="field-pair">
         <label className="field">
@@ -99,7 +99,7 @@ export function AddPlaceDialog({ open, onClose, onAdded }: { open: boolean; onCl
 
   useEffect(() => {
     if (!open) return
-    setStep('search')
+    setStep(googlePlacesEnabled ? 'search' : 'form')
     setQuery('')
     setResults([])
     setSearchError(null)
@@ -179,7 +179,7 @@ export function AddPlaceDialog({ open, onClose, onAdded }: { open: boolean; onCl
   }
 
   return (
-    <Dialog open={open} onClose={onClose} title={step === 'search' ? 'Add a place' : 'Check the details'} className="dialog-place">
+    <Dialog open={open} onClose={onClose} title={step === 'search' || !googlePlacesEnabled ? 'Add a place' : 'Check the details'} className="dialog-place">
       {step === 'search' ? (
         <div className="place-search">
           <label className="searchbar">
@@ -235,9 +235,9 @@ export function AddPlaceDialog({ open, onClose, onAdded }: { open: boolean; onCl
             <p className="linked-place">
               <MapPin size={16} aria-hidden /> Linked to Google Maps{address ? ` · ${address}` : ''}
             </p>
-          ) : (
+          ) : googlePlacesEnabled ? (
             <p className="muted small">Added by hand: no Google Maps details or photos, but everything else works.</p>
-          )}
+          ) : null}
           <PlaceFields value={form} onChange={setForm} />
           <label className="check-row">
             <input type="checkbox" checked={beenAlready} onChange={(e) => setBeenAlready(e.target.checked)} />
@@ -245,9 +245,15 @@ export function AddPlaceDialog({ open, onClose, onAdded }: { open: boolean; onCl
           </label>
           {beenAlready && <WhenPicker w={when} />}
           <div className="row-end">
-            <button className="btn ghost" onClick={() => setStep('search')} disabled={busy}>
-              <ArrowLeft size={18} aria-hidden /> Back
-            </button>
+            {googlePlacesEnabled ? (
+              <button className="btn ghost" onClick={() => setStep('search')} disabled={busy}>
+                <ArrowLeft size={18} aria-hidden /> Back
+              </button>
+            ) : (
+              <button className="btn ghost" onClick={onClose} disabled={busy}>
+                Cancel
+              </button>
+            )}
             <button className="btn primary" onClick={() => void save()} disabled={busy || !form.name.trim() || !when.valid || !food.online}>
               {busy ? 'Saving…' : beenAlready ? 'Save to Visited' : 'Save to To try'}
             </button>
