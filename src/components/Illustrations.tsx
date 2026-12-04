@@ -21,6 +21,8 @@ export const ClapperArt = () => <Art file="clapper" label="" className="clapper-
 /** Food places: a steaming noodle bowl. */
 export const BowlArt = ({ label = 'A noodle bowl' }: { label?: string }) => <Art file="bowl" label={label} />
 /** Date ideas: a jar of folded notes. */
+export const ChecklistArt = ({ label = 'A clipboard checklist' }: { label?: string }) => <Art file="checklist" label={label} />
+
 export const JarArt = ({ label = 'A jar of date ideas' }: { label?: string }) => <Art file="jar" label={label} />
 
 /** Loading: three bouncing kernels (CSS animation, not an image). */

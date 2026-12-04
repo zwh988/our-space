@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { SUPABASE_ANON_KEY } from '../lib/config'
 import { getSupabase } from '../lib/supabase'
 import { loginToEmail } from '../lib/login'
-import type { Collection, DateCompletion, DateData, DateIdea, DateIdeaInput, DateRating, FoodData, FoodPlace, FoodPlaceInput, FoodRating, FoodVisit, Membership, Movie, MovieMeta, Rating, SessionUser, WatchedRecord, WatchlistEntry } from '../lib/types'
+import type { Collection, DateCompletion, DateData, DateIdea, DateIdeaInput, DateRating, FoodData, FoodPlace, FoodPlaceInput, FoodRating, FoodVisit, Membership, Movie, MovieMeta, Rating, SessionUser, Task, TaskCompletion, TaskData, TaskInput, WatchedRecord, WatchlistEntry } from '../lib/types'
 import type { Backend } from './backend'
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- database rows are mapped by hand into the typed domain objects below */
@@ -75,6 +75,17 @@ function ideaToRow(i: DateIdeaInput) {
     duration: i.duration ?? null,
     link: i.link || null,
     food_place_id: i.foodPlaceId || null,
+  }
+}
+
+function taskToRow(t: TaskInput) {
+  return {
+    title: t.title,
+    notes: t.notes || null,
+    due_on: t.dueOn || null,
+    for_user: t.forUser || null,
+    repeat_unit: t.dueOn ? t.repeatUnit : null,
+    repeat_every: t.repeatEvery,
   }
 }
 
@@ -439,6 +450,73 @@ export function createSupabaseBackend(): Backend {
       const filter = `household_id=eq.${householdId}`
       const channel = sb().channel(`dates-${householdId}`)
       for (const table of ['date_ideas', 'date_completions', 'date_ratings']) {
+        channel.on('postgres_changes', { event: '*', schema: 'public', table, filter }, () => onChange())
+        channel.on('postgres_changes', { event: 'DELETE', schema: 'public', table }, () => onChange())
+      }
+      channel.subscribe()
+      return () => {
+        void sb().removeChannel(channel)
+      }
+    },
+
+    async loadTasks(householdId): Promise<TaskData> {
+      const [tasks, done] = await Promise.all([
+        sb().from('tasks').select('*').eq('household_id', householdId),
+        sb().from('task_completions').select('id,task_id,done_by,done_at,due_on').eq('household_id', householdId),
+      ])
+      return {
+        tasks: (check(tasks) as any[]).map(
+          (r): Task => ({
+            id: r.id,
+            title: r.title,
+            notes: r.notes,
+            dueOn: r.due_on,
+            forUser: r.for_user,
+            repeatUnit: r.repeat_unit,
+            repeatEvery: r.repeat_every,
+            repeatAnchor: r.repeat_anchor,
+            doneAt: r.done_at,
+            doneBy: r.done_by,
+            addedBy: r.added_by,
+            createdAt: r.created_at,
+          }),
+        ),
+        completions: (check(done) as any[]).map(
+          (r): TaskCompletion => ({ id: r.id, taskId: r.task_id, doneBy: r.done_by, doneAt: r.done_at, dueOn: r.due_on }),
+        ),
+      }
+    },
+
+    async addTask(householdId, input) {
+      const me = await uid()
+      const data = check(await sb().from('tasks').insert({ ...taskToRow(input), repeat_anchor: input.dueOn || null, household_id: householdId, added_by: me }).select('id').single()) as {
+        id: string
+      }
+      return data.id
+    },
+
+    async updateTask(taskId, input, dueChanged) {
+      // A person setting the due date also sets the day that monthly and yearly repeats keep.
+      const row = dueChanged ? { ...taskToRow(input), repeat_anchor: input.dueOn || null } : taskToRow(input)
+      check(await sb().from('tasks').update(row).eq('id', taskId))
+    },
+
+    async deleteTask(taskId) {
+      check(await sb().from('tasks').delete().eq('id', taskId))
+    },
+
+    async completeTask(taskId, expectedDue, today) {
+      return check(await sb().rpc('complete_task', { p_task: taskId, p_expected_due: expectedDue, p_today: today })) as boolean
+    },
+
+    async undoTaskCompletion(completionId) {
+      return check(await sb().rpc('undo_task_completion', { p_completion: completionId })) as boolean
+    },
+
+    subscribeTasks(householdId, onChange) {
+      const filter = `household_id=eq.${householdId}`
+      const channel = sb().channel(`tasks-${householdId}`)
+      for (const table of ['tasks', 'task_completions']) {
         channel.on('postgres_changes', { event: '*', schema: 'public', table, filter }, () => onChange())
         channel.on('postgres_changes', { event: 'DELETE', schema: 'public', table }, () => onChange())
       }

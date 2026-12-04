@@ -98,3 +98,6 @@ export function usePlaceDetail(): { placeId: string | null; open(id: string): vo
 
 /** The date idea detail panel (`?d=<idea id>`). */
 export const useIdeaDetail = () => useDetailParam('d')
+
+/** The task detail panel (`?t=<task id>`). */
+export const useTaskDetail = () => useDetailParam('t')

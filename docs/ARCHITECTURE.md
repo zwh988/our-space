@@ -7,7 +7,7 @@ See `SPEC.md` for product requirements. This file explains how the code meets th
 ```
 Browser (React PWA, GitHub Pages)
   UI (pages/, components/)
-    └─ state/ (Session, Collection, Food, Toasts)       ← React state only, no backend imports
+    └─ state/ (Session, Collection, Food, Dates, Tasks, Toasts)  ← React state only, no backend imports
          └─ data/backend.ts  — Backend interface  ← the only seam to storage
               ├─ data/supabaseBackend.ts           (managed or self-hosted Supabase)
               └─ data/demoBackend.ts               (local demo, this browser only)
@@ -43,6 +43,10 @@ Supabase project
 - Shared records carry `household_id`; personal contributions (ratings) carry `user_id` too. RLS: members read the household's rows; only authors edit their own ratings. A future "private" record type adds its own owner-only policy.
 - **Food places** (`food_places`, `food_visits`, `food_ratings`) mirror the movie tables: a place is "to try" until it has a visit; visits allow repeats with an optional date; one rating per person per place. `google_place_id` is optional (places can be added by hand) and unique per household. Google's terms allow storing only the place ID, so name, cuisine, area, price and notes are the household's own editable fields; address, hours, Google rating and Google photos are fetched live through the `places` function and kept in memory only (never in the database or the offline cache).
 - **Date ideas** (`date_ideas`, `date_completions`, `date_ratings`) follow the same pattern: an idea is "in the jar" until it has a completion; completions allow repeats with an optional date; one rating per person per idea. `food_place_id` optionally links an idea to one of the household's food places (a trigger checks it's the same household; deleting the place clears the link). `link` must start with `http(s)://`.
+- **Tasks** (`tasks`, `task_completions`): `due_on` is optional; `for_user` is a household member or null (either of us), checked by a trigger. `repeat_unit` (`day|week|month|year`) and `repeat_every` (1–365) need a due date. A one-off is done when `done_at`/`done_by` are set (a repeating task never is, by a check constraint); `done_by` can only be yourself (trigger). Every tick is a `task_completions` row holding the due date it fulfilled. Ticking and undoing go through two `security invoker` RPCs, so RLS still applies:
+  - `complete_task(task, expected_due, today)` locks the task row and does nothing (returns false) if it's already done or its due date no longer matches what the person saw, so two simultaneous ticks can't move a repeat twice. For a repeat it sets `due_on` to `task_next_due(...)`: the first repeat date after both the old due date and the client's `today` (the client's local date, not the server's UTC one). Days and weeks step from the due date; months and years step from `repeat_anchor` (the due date as a person last set it; the client sends it only when the due date is edited) so 31 Jan → 28 Feb → 31 Mar.
+  - `undo_task_completion(completion)` removes the task's latest tick only, reopening a one-off or restoring a repeat's due date.
+  - `src/lib/tasks.ts` has the same `nextDue` for the demo backend; both are tested against `src/lib/nextDueCases.json` (`npm test` and `npm run test:db`).
 - **Rating photos** live in private buckets: `food-photos` for food ratings and `date-photos` for date ratings, with the same rules. The description below uses food; dates are identical.
 - **Review photos** live in the private `food-photos` bucket. `food_ratings.photos` holds up to 4 relative paths; a trigger requires each path to be in `<household_id>/<author's user_id>/`. Storage policies: members of the household (first folder) can read; you can upload only into your own folder; any member can delete household photos (deleting a shared place removes both people's reviews). The client shrinks photos to at most 1600 px JPEG before upload (EXIF, including GPS, is dropped) and shows them through short-lived signed URLs. The migration's Storage section is skipped when there's no `storage` schema.
 - **Movies and series share one set of tables.** `movies` holds any watchable title; `media_type` (`movie` | `tv`) says which, and the series-only columns (`season_count`, `episode_count`, `last_air_year`, `show_status`) are null for movies. Uniqueness is `(household_id, media_type, tmdb_id)` because TMDB movie and TV ids are separate number spaces. `watchlist_entries`, `watched_records` (for a series: when you finished it) and `movie_ratings` apply to both unchanged. The table keeps the name `movies` to avoid churning every query; the client calls the kind `MediaKind` (`src/lib/media.ts` holds the wording that differs).
@@ -57,7 +61,7 @@ Supabase project
 
 ## Build, lint and tests
 
-- **Code splitting:** `App.tsx` loads Watch, Food, Dates and Settings with `React.lazy`; Home, the shell and sign-in are in the first bundle.
+- **Code splitting:** `App.tsx` loads Watch, Food, Dates, Tasks and Settings with `React.lazy`; Home, the shell and sign-in are in the first bundle. Home's "To do" card (`components/ToDoCard.tsx`) is lazy too. The module providers (Collection, Food, Dates, Tasks) are in the first bundle because Home and the section pages show their counts; keep them small and keep labels and helpers in the lazy chunks.
 - **Demo mode is a build-time constant** (`__DEMO_MODE__`, set in `vite.config.ts` from the Supabase variables; `DEMO_MODE` in `lib/config.ts` re-exports it). Demo-only code is reached only through `if (DEMO_MODE …)` branches, and the sample data modules are built inside `/* @__PURE__ */` calls, so a real build drops them. Keep both patterns when adding demo code.
 - **Lint:** `tools/lint/` is a separate npm package (ESLint, typescript-eslint, `eslint-plugin-react-hooks`, TypeScript 6.0 for parsing only), because typescript-eslint doesn't support TypeScript 7, which the app builds with. `npm run lint:install` once, then `npm run lint`. Disable comments must give a reason (`-- why`); unused ones are errors.
 - **Tests:** `npm test` runs Vitest in jsdom with `--mode demo`, so component tests use the demo backend. Unit tests sit next to the code (`src/lib/*.test.ts`); flows and setup are in `src/test/`.
@@ -105,7 +109,7 @@ Free projects pause after about a week of inactivity. `.github/workflows/keepali
   `pg_dump --no-owner --no-privileges --schema=public "$DATABASE_URL" > backup.sql`.
   `supabase db dump --data-only` also works. Auth users are in the `auth` schema; dump it separately if accounts should move too (password hashes move with it).
 - **Uploaded files:** rating photos in the `food-photos` and `date-photos` buckets, referenced by relative paths. Copy the bucket with the Storage API or S3-compatible tools (Storage → S3 settings in the dashboard).
-- **In-app:** Settings → "Export our data" downloads one JSON file (format version 3) with movies, series, food places and visits, date ideas and completions, both people's ratings and reviews, and every rating photo embedded as a data URL.
+- **In-app:** Settings → "Export our data" downloads one JSON file (format version 4) with movies, series, food places and visits, date ideas and completions, tasks and their completions, both people's ratings and reviews, and every rating photo embedded as a data URL.
 
 ## Google Places costs
 

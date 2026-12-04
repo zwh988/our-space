@@ -15,6 +15,7 @@ import './styles/layout.css'
 import './styles/components.css'
 import './styles/movies.css'
 import './styles/food.css'
+import './styles/tasks.css'
 import App from './App'
 
 registerSW({ immediate: true })

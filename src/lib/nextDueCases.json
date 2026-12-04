@@ -1,0 +1,16 @@
+[
+  { "name": "weekly, ticked on the day", "due": "2026-12-05", "anchor": "2026-12-05", "unit": "week", "every": 1, "today": "2026-12-05", "next": "2026-12-12" },
+  { "name": "weekly, ticked early", "due": "2026-12-08", "anchor": "2026-12-08", "unit": "week", "every": 1, "today": "2026-12-05", "next": "2026-12-15" },
+  { "name": "weekly, three weeks overdue skips missed dates", "due": "2026-11-15", "anchor": "2026-11-15", "unit": "week", "every": 1, "today": "2026-12-05", "next": "2026-12-06" },
+  { "name": "weekly, overdue by exactly three weeks", "due": "2026-11-14", "anchor": "2026-11-14", "unit": "week", "every": 1, "today": "2026-12-05", "next": "2026-12-12" },
+  { "name": "every 2 days, overdue", "due": "2026-12-01", "anchor": null, "unit": "day", "every": 2, "today": "2026-12-05", "next": "2026-12-07" },
+  { "name": "daily, across the year end", "due": "2026-12-31", "anchor": "2026-12-31", "unit": "day", "every": 1, "today": "2026-12-31", "next": "2027-01-01" },
+  { "name": "every 2 weeks, due in the future", "due": "2026-12-20", "anchor": "2026-12-20", "unit": "week", "every": 2, "today": "2026-12-05", "next": "2027-01-03" },
+  { "name": "monthly from the 31st clamps to February", "due": "2027-01-31", "anchor": "2027-01-31", "unit": "month", "every": 1, "today": "2027-01-31", "next": "2027-02-28" },
+  { "name": "monthly keeps the anchor day after a short month", "due": "2027-02-28", "anchor": "2027-01-31", "unit": "month", "every": 1, "today": "2027-02-28", "next": "2027-03-31" },
+  { "name": "monthly, months overdue", "due": "2026-01-15", "anchor": "2026-01-15", "unit": "month", "every": 1, "today": "2026-06-20", "next": "2026-07-15" },
+  { "name": "every 3 months", "due": "2026-12-05", "anchor": "2026-12-05", "unit": "month", "every": 3, "today": "2026-12-05", "next": "2027-03-05" },
+  { "name": "yearly from 29 Feb to a non-leap year", "due": "2024-02-29", "anchor": "2024-02-29", "unit": "year", "every": 1, "today": "2024-03-01", "next": "2025-02-28" },
+  { "name": "yearly back to 29 Feb in a leap year", "due": "2027-02-28", "anchor": "2024-02-29", "unit": "year", "every": 1, "today": "2027-03-01", "next": "2028-02-29" },
+  { "name": "yearly without an anchor", "due": "2026-12-05", "anchor": null, "unit": "year", "every": 1, "today": "2026-12-05", "next": "2027-12-05" }
+]

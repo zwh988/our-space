@@ -3,7 +3,7 @@ import { Dices, SlidersHorizontal } from 'lucide-react'
 import { useSession } from '../state/Session'
 
 /**
- * The picker button, sort menu and collapsible filters shared by the Food places and Date ideas lists.
+ * The picker button, sort menu and collapsible filters shared by the Food places, Date ideas and Tasks lists.
  * The page supplies its own filter fields as children.
  */
 export function ListToolbar({
@@ -16,8 +16,9 @@ export function ListToolbar({
   onClearFilters,
   children,
 }: {
-  pickerLabel: string
-  onPick(): void
+  /** The random-picker button; leave out for lists without one. */
+  pickerLabel?: string
+  onPick?(): void
   sort: string
   onSort(v: string): void
   /** Sort keys and labels. A `partner` sort is hidden until there's a partner. */
@@ -31,9 +32,11 @@ export function ListToolbar({
   return (
     <>
       <div className="toolbar">
-        <button className="btn picker-btn" onClick={onPick}>
-          <Dices size={18} aria-hidden /> {pickerLabel}
-        </button>
+        {pickerLabel && onPick && (
+          <button className="btn picker-btn" onClick={onPick}>
+            <Dices size={18} aria-hidden /> {pickerLabel}
+          </button>
+        )}
         <span className="spacer" />
         <label className="select-wrap">
           <span className="sr-only">Sort</span>

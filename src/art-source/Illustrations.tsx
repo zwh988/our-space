@@ -182,3 +182,37 @@ export function JarArt({ label = 'A jar of date ideas' }: { label?: string }) {
     </Frame>
   )
 }
+
+/** Tasks: a clipboard checklist with two items ticked off and a pencil. */
+export function ChecklistArt({ label = 'A clipboard checklist' }: { label?: string }) {
+  const row = (y: number, done: boolean, w: number) => (
+    <>
+      <rect x="58" y={y} width="11" height="11" rx="2.5" fill={done ? '#86a897' : '#fff'} {...S} strokeWidth={2.5} />
+      {done && <path d={`M60.5 ${y + 5.5} l3 3 l5 -6`} fill="none" {...S} strokeWidth={2.5} stroke="#fff" />}
+      <path d={`M75 ${y + 5.5} h${w}`} fill="none" {...S} strokeWidth={2.5} opacity={done ? 0.35 : 0.8} />
+    </>
+  )
+  return (
+    <Frame label={label}>
+      {/* board */}
+      <rect x="44" y="16" width="72" height="92" rx="8" fill="#c69c7e" {...S} />
+      {/* paper */}
+      <rect x="51" y="26" width="58" height="76" rx="3" fill="#f5f4f1" {...S} strokeWidth={2.5} />
+      {/* clip */}
+      <rect x="66" y="10" width="28" height="14" rx="4" fill="#d6b874" {...S} />
+      <circle cx="80" cy="15" r="2.5" fill="#fff" {...S} strokeWidth={2} />
+      {row(36, true, 24)}
+      {row(54, true, 18)}
+      {row(72, false, 26)}
+      {row(88, false, 14)}
+      {/* pencil */}
+      <g transform="rotate(32 128 74)">
+        <rect x="123" y="44" width="10" height="44" rx="2" fill="#8fa5ba" {...S} strokeWidth={2.5} />
+        <rect x="123" y="44" width="10" height="7" rx="2" fill="#c9908f" {...S} strokeWidth={2.5} />
+        <path d="M123 88 l5 10 l5 -10z" fill="#f5e6c8" {...S} strokeWidth={2.5} />
+      </g>
+      {spark(28, 34)}
+      {spark(138, 26, 5, '#c9908f')}
+    </Frame>
+  )
+}

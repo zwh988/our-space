@@ -1,7 +1,9 @@
-import type { Collection, DateData, DateIdea, DateRating, FoodData, FoodPlace, FoodRating, Membership, Movie, MovieMeta, Rating, SessionUser, WatchedRecord, WatchlistEntry } from '../lib/types'
+import type { Collection, DateData, DateIdea, DateRating, FoodData, FoodPlace, FoodRating, Membership, Movie, MovieMeta, Rating, SessionUser, Task, TaskData, WatchedRecord, WatchlistEntry } from '../lib/types'
 import type { Backend } from './backend'
 import { DEMO_CATALOGUE, DEMO_SERIES } from './demoCatalogue'
 import { withKind } from '../lib/media'
+import { todayISO } from '../lib/format'
+import { addDaysISO, nextDue } from '../lib/tasks'
 
 /**
  * Local demo backend: everything lives in this browser's localStorage.
@@ -245,6 +247,61 @@ function saveDatesDb(db: DateData) {
   } catch {
     throw new Error('The demo’s browser storage is full. Remove some photos or reset the demo data.')
   }
+}
+
+/* ---- Tasks ---- */
+
+const TASKS_KEY = 'our-space-demo-tasks-v1'
+
+function seedTasks(): TaskData {
+  const [a, s] = DEMO_USERS.map((u) => u.id)
+  const today = todayISO()
+  const day = (n: number) => addDaysISO(today, n)
+  const task = (p: Partial<Task> & Pick<Task, 'title'>, by: string, ago: number): Task => ({
+    id: uuid(),
+    notes: null,
+    dueOn: null,
+    forUser: null,
+    repeatUnit: null,
+    repeatEvery: 1,
+    repeatAnchor: p.dueOn ?? null,
+    doneAt: null,
+    doneBy: null,
+    addedBy: by,
+    createdAt: daysAgo(ago),
+    ...p,
+  })
+  const bins = task({ title: 'Put the bins out', dueOn: day(0), repeatUnit: 'week', notes: 'Recycling goes out every other week; check the calendar on the fridge.' }, s, 30)
+  const plants = task({ title: 'Water the plants', dueOn: day(1), repeatUnit: 'day', repeatEvery: 3 }, a, 20)
+  const boiler = task({ title: 'Book the boiler service', dueOn: day(40), repeatUnit: 'year', forUser: a }, a, 25)
+  const library = task({ title: 'Return the library books', dueOn: day(-2), forUser: s }, s, 9)
+  const card = task({ title: 'Buy a birthday card for Mum', dueOn: day(3), notes: 'Something with a cat on it.' }, a, 4)
+  const door = task({ title: 'Fix the squeaky bedroom door', forUser: a }, s, 12)
+  const permit = task({ title: 'Renew the parking permit', dueOn: day(-3), forUser: s, doneAt: daysAgo(4), doneBy: s }, s, 15)
+  return {
+    tasks: [bins, plants, boiler, library, card, door, permit],
+    completions: [
+      { id: uuid(), taskId: bins.id, doneBy: a, doneAt: daysAgo(7), dueOn: day(-7) },
+      { id: uuid(), taskId: plants.id, doneBy: s, doneAt: daysAgo(2), dueOn: day(-2) },
+      { id: uuid(), taskId: permit.id, doneBy: s, doneAt: daysAgo(4), dueOn: day(-3) },
+    ],
+  }
+}
+
+function loadTasksDb(): TaskData {
+  try {
+    const raw = localStorage.getItem(TASKS_KEY)
+    if (raw) return JSON.parse(raw) as TaskData
+  } catch {
+    /* fall through to a fresh seed */
+  }
+  const db = seedTasks()
+  saveTasksDb(db)
+  return db
+}
+
+function saveTasksDb(db: TaskData) {
+  localStorage.setItem(TASKS_KEY, JSON.stringify(db))
 }
 
 const authListeners = new Set<(u: SessionUser | null) => void>()
@@ -545,6 +602,87 @@ export function createDemoBackend(): Backend {
       return () => window.removeEventListener('storage', onStorage)
     },
 
+    async loadTasks() {
+      await wait()
+      return loadTasksDb()
+    },
+
+    async addTask(_hid, input) {
+      await wait()
+      const db = loadTasksDb()
+      const t: Task = {
+        ...input,
+        repeatUnit: input.dueOn ? input.repeatUnit : null,
+        repeatAnchor: input.dueOn,
+        id: uuid(),
+        doneAt: null,
+        doneBy: null,
+        addedBy: me(),
+        createdAt: new Date().toISOString(),
+      }
+      db.tasks.push(t)
+      saveTasksDb(db)
+      return t.id
+    },
+
+    async updateTask(taskId, input, dueChanged) {
+      await wait()
+      const db = loadTasksDb()
+      const t = db.tasks.find((x) => x.id === taskId)
+      if (t) {
+        Object.assign(t, input, { repeatUnit: input.dueOn ? input.repeatUnit : null })
+        if (dueChanged) t.repeatAnchor = input.dueOn
+        if (t.repeatUnit && t.doneAt) throw new Error('A repeating task can’t be done; reopen it first')
+      }
+      saveTasksDb(db)
+    },
+
+    async deleteTask(taskId) {
+      await wait()
+      const db = loadTasksDb()
+      db.tasks = db.tasks.filter((t) => t.id !== taskId)
+      db.completions = db.completions.filter((c) => c.taskId !== taskId)
+      saveTasksDb(db)
+    },
+
+    async completeTask(taskId, expectedDue, today) {
+      await wait()
+      const db = loadTasksDb()
+      const t = db.tasks.find((x) => x.id === taskId)
+      if (!t) throw new Error('task not found')
+      if (t.doneAt || t.dueOn !== expectedDue) return false
+      const now = new Date().toISOString()
+      db.completions.push({ id: uuid(), taskId, doneBy: me(), doneAt: now, dueOn: t.dueOn })
+      if (t.repeatUnit && t.dueOn) t.dueOn = nextDue(t.dueOn, t.repeatAnchor, t.repeatUnit, t.repeatEvery, today)
+      else Object.assign(t, { doneAt: now, doneBy: me() })
+      saveTasksDb(db)
+      return true
+    },
+
+    async undoTaskCompletion(completionId) {
+      await wait()
+      const db = loadTasksDb()
+      const c = db.completions.find((x) => x.id === completionId)
+      if (!c) return false
+      const later = db.completions.some((x) => x.taskId === c.taskId && x.id !== c.id && (x.doneAt > c.doneAt || (x.doneAt === c.doneAt && x.id > c.id)))
+      if (later) return false
+      db.completions = db.completions.filter((x) => x.id !== c.id)
+      const t = db.tasks.find((x) => x.id === c.taskId)
+      if (t?.repeatUnit) {
+        if (c.dueOn) t.dueOn = c.dueOn
+      } else if (t) Object.assign(t, { doneAt: null, doneBy: null })
+      saveTasksDb(db)
+      return true
+    },
+
+    subscribeTasks(_hid, onChange) {
+      const onStorage = (e: StorageEvent) => {
+        if (e.key === TASKS_KEY) onChange()
+      }
+      window.addEventListener('storage', onStorage)
+      return () => window.removeEventListener('storage', onStorage)
+    },
+
     // Demo photos are stored inline as data URLs; the "path" is the image itself.
     async uploadPhoto(_bucket, _hid, photo) {
       await wait()
@@ -583,4 +721,5 @@ export function resetDemo() {
   localStorage.removeItem(KEY)
   localStorage.removeItem(FOOD_KEY)
   localStorage.removeItem(DATES_KEY)
+  localStorage.removeItem(TASKS_KEY)
 }

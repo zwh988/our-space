@@ -1,10 +1,12 @@
 // End-to-end-ish flows against the local demo backend (tests run with `--mode demo`).
 import { afterEach, describe, expect, it } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import App from '../App'
 import { DEMO_MODE } from '../lib/config'
 import { backend } from '../data/backend'
+import { addDaysISO, dueLabel } from '../lib/tasks'
+import { todayISO } from '../lib/format'
 
 const SLOW = { timeout: 3000 }
 
@@ -63,5 +65,58 @@ describe('demo flows', () => {
     // It has moved from the jar to Done.
     await user.click(screen.getByRole('link', { name: /^done/i }))
     expect(await screen.findByRole('button', { name: /night swim/i }, SLOW)).toBeInTheDocument()
+  })
+
+  it('adds a task, ticks it off and reopens it', async () => {
+    const user = await openAs('#/plans/tasks/open')
+    await user.click(await screen.findByRole('button', { name: /add a task/i }, SLOW))
+    const add = await dialog(/^add a task$/i)
+    await user.type(add.getByLabelText('Task'), 'Descale the kettle')
+    await user.click(add.getByRole('radio', { name: 'Today' }))
+    await user.click(add.getByRole('radio', { name: 'Me' }))
+    await user.click(add.getByRole('button', { name: 'Add task' }))
+
+    // The new task's detail opens, due today and for me.
+    const detail = within(await screen.findByRole('complementary', { name: 'Task details' }, SLOW))
+    expect(await detail.findByRole('heading', { name: 'Descale the kettle' }, SLOW)).toBeInTheDocument()
+    expect(detail.getByText(/due today/i)).toBeInTheDocument()
+
+    // Tick it off from the list: it moves to Done (the detail follows it there).
+    await user.click(screen.getByRole('checkbox', { name: 'Tick off “Descale the kettle”' }))
+    expect(await detail.findByText(/done by you/i, {}, SLOW)).toBeInTheDocument()
+    expect(await screen.findByRole('checkbox', { name: 'Reopen “Descale the kettle”' }, SLOW)).toBeChecked()
+    expect(window.location.hash).toMatch(/^#\/plans\/tasks\/done/)
+
+    // Reopen it from the detail: back to Open, still due today.
+    await user.click(detail.getByRole('button', { name: 'Reopen' }))
+    expect(await screen.findByRole('checkbox', { name: 'Tick off “Descale the kettle”' }, SLOW)).not.toBeChecked()
+    expect(window.location.hash).toMatch(/^#\/plans\/tasks\/open/)
+    expect(detail.getByText(/due today/i)).toBeInTheDocument()
+  })
+
+  it('ticks off a repeating task: it moves to its next date and can be undone', async () => {
+    const user = await openAs('#/plans/tasks/open')
+    // The sample "Put the bins out" is weekly and due today.
+    await user.click(await screen.findByRole('button', { name: /put the bins out/i }, SLOW))
+    const detail = within(await screen.findByRole('complementary', { name: 'Task details' }, SLOW))
+    expect(await detail.findByText(/due today/i, {}, SLOW)).toBeInTheDocument()
+    await user.click(detail.getByRole('button', { name: 'Done for this time' }))
+    // Weekly, so it's now due a week from today and the tick is in its history.
+    await waitFor(() => expect(detail.queryByText(/due today/i)).not.toBeInTheDocument(), SLOW)
+    expect(detail.getByText(dueLabel(addDaysISO(todayISO(), 7), todayISO()))).toBeInTheDocument()
+    expect(detail.getAllByText(/^by you/)).toHaveLength(2) // last week's sample tick + this one
+    expect(window.location.hash).toMatch(/^#\/plans\/tasks\/open/)
+
+    // Undo the tick from the history: due today again.
+    await user.click(detail.getAllByRole('button', { name: 'Undo' })[0])
+    expect(await detail.findByText(/due today/i, {}, SLOW)).toBeInTheDocument()
+  })
+
+  it('shows my tasks due soon on Home', async () => {
+    await openAs('#/')
+    const card = within((await screen.findByRole('heading', { name: 'To do' }, SLOW)).closest('section')!)
+    expect(card.getByRole('button', { name: /put the bins out/i })).toBeInTheDocument()
+    // Sam's overdue library books aren't Alex's to do.
+    expect(card.queryByRole('button', { name: /library books/i })).not.toBeInTheDocument()
   })
 })

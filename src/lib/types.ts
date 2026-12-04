@@ -180,3 +180,45 @@ export interface DateData {
   completions: DateCompletion[]
   ratings: DateRating[]
 }
+
+/* ---------------------------------------------------------------------------
+ * Tasks
+ * ------------------------------------------------------------------------- */
+
+export type RepeatUnit = 'day' | 'week' | 'month' | 'year'
+
+export interface TaskInput {
+  title: string
+  notes: string | null
+  dueOn: string | null // YYYY-MM-DD; null = no due date
+  /** Who it's for; null = either of us. */
+  forUser: string | null
+  /** null = doesn't repeat (a repeat needs a due date). */
+  repeatUnit: RepeatUnit | null
+  repeatEvery: number
+}
+
+export interface Task extends TaskInput {
+  id: string
+  /** The due date as a person last set it; monthly and yearly repeats keep its day. */
+  repeatAnchor: string | null
+  /** One-off tasks only: when it was ticked off (null = open). Repeating tasks are never done. */
+  doneAt: string | null
+  doneBy: string | null
+  addedBy: string | null
+  createdAt: string
+}
+
+/** One tick of a task, with the due date it fulfilled (undo puts it back). */
+export interface TaskCompletion {
+  id: string
+  taskId: string
+  doneBy: string | null
+  doneAt: string
+  dueOn: string | null
+}
+
+export interface TaskData {
+  tasks: Task[]
+  completions: TaskCompletion[]
+}

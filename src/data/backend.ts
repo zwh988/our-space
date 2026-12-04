@@ -1,5 +1,5 @@
 import { DEMO_MODE } from '../lib/config'
-import type { Collection, DateData, DateIdeaInput, FoodData, FoodPlaceInput, Membership, MovieMeta, PhotoBucket, SessionUser, Tier } from '../lib/types'
+import type { Collection, DateData, DateIdeaInput, FoodData, FoodPlaceInput, Membership, MovieMeta, PhotoBucket, SessionUser, TaskData, TaskInput, Tier } from '../lib/types'
 import { createDemoBackend } from './demoBackend'
 import { createSupabaseBackend } from './supabaseBackend'
 
@@ -57,6 +57,22 @@ export interface Backend {
   saveDateRating(householdId: string, ideaId: string, tier: Tier, review: string | null, photos: string[]): Promise<void>
   deleteDateRating(ideaId: string): Promise<void>
   subscribeDates(householdId: string, onChange: () => void): () => void
+
+  loadTasks(householdId: string): Promise<TaskData>
+  /** Returns the new task's id. */
+  addTask(householdId: string, input: TaskInput): Promise<string>
+  /** `dueChanged`: the person changed the due date, so repeats count from it from now on. */
+  updateTask(taskId: string, input: TaskInput, dueChanged: boolean): Promise<void>
+  deleteTask(taskId: string): Promise<void>
+  /**
+   * Ticks a task off: a one-off becomes done; a repeating one moves to its next date after `today`.
+   * `expectedDue` is the due date the person saw; returns false (and changes nothing) when the task
+   * was already ticked or changed meanwhile.
+   */
+  completeTask(taskId: string, expectedDue: string | null, today: string): Promise<boolean>
+  /** Undoes a task's latest tick (reopens a one-off, or restores a repeat's due date). False if it isn't the latest. */
+  undoTaskCompletion(completionId: string): Promise<boolean>
+  subscribeTasks(householdId: string, onChange: () => void): () => void
 
   /** Stores one (already compressed) photo of mine; returns its storage path. */
   uploadPhoto(bucket: PhotoBucket, householdId: string, photo: Blob): Promise<string>

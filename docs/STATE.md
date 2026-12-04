@@ -1,8 +1,21 @@
 # Project state
 
-_Last updated: 2026-12-04_
+_Last updated: 2026-12-05_
 
 ## Latest changes
+- **Tasks** (2026-12-05): Plans → Tasks is live, with **Open** and **Done** tabs. The design was agreed with the owner before building.
+  - A task has a title, notes, an optional due date, who it's for (either of us, me, partner) and an optional repeat (every N days/weeks/months/years). Ticking a one-off moves it to Done (Reopen brings it back); ticking a repeat moves it to its next date after today, skipping missed ones, and keeps the day of the month (31 Jan → 28 Feb → 31 Mar). Every tick can be undone from the toast; a repeat's latest tick also from its detail.
+  - Open is grouped Overdue / Today / Next 7 days / Later / No due date; Done by month. Filters: for whom, repeating, added by (Done: done by). Sorts: due date, recently added, title.
+  - Home has a "To do" card (mine + either of us, overdue or due within 7 days, tickable). The Plans page has a live Tasks card; Home's module tiles show Tasks as ready.
+  - Not included, by decision: reminders/notifications, times of day, subtasks, lists/categories, priority, attachments, private tasks.
+  - Shared pieces: `WhenPicker.tsx` now also has `DuePicker` (Today / Tomorrow / Pick a date / No due date) on the same chip code; `ListToolbar`'s random-picker button is optional; toasts can carry an action button (Undo).
+  - Schema: migration `20261205120000_tasks.sql` adds `tasks`, `task_completions`, `task_next_due()` and the `complete_task` / `undo_task_completion` RPCs (see ARCHITECTURE → Database). `npm run test:db` runs **119 checks**, all passing (32 new: RLS, membership and "tick as yourself" checks, double-tick protection, undo, month-end repeats, cascade, anon).
+  - Tests: `npm test` runs **41 tests**, all passing: unit tests for the task helpers (next due date on 14 cases shared with the database test, groups, labels, sorting, filters, local-day handling) and demo flows (add a task, tick it off, reopen it; tick and undo a repeat; Home's To do card).
+  - First-load JS, gzipped (entry chunk + preloads, gzip level 9): **159.5 kB before → 160.7 kB after** (+1.2 kB: the Tasks provider and its backend methods, which Home and Plans need for their counts). Vite's own figure for the entry chunk is 162.56 kB. The Tasks section is a 4.7 kB chunk; the Home card, task helpers and tick button are separate small chunks. The real build contains no sample tasks (checked by searching the build).
+  - Export: format version 4 adds `tasks` (tasks and completions with titles).
+  - New illustration: `public/art/illustrations/checklist.png`.
+  - Verified in demo mode at 1280 px, 375 px and 344 px: lists and groups, detail panel and sheet, tick from the list with toast Undo, Reopen, Done tab, add a monthly task and tick it twice (31 Jan → 28 Feb → 31 Mar), the Home card and the Plans card. No horizontal overflow; no console errors after a clean reload. The production build (`preview`) opens on the sign-in page with no console errors. The export button wasn't clicked (it downloads a file).
+  - **Live: not yet.** The owner needs to apply the migration with `npx supabase db push --remote`, then deploy.
 - **Polish pass** (2026-12-04), no new features:
   - **Faster first load.** Watch, Food, Dates and Settings load when first opened (`React.lazy`; AppShell shows `Loading` around its outlet). Demo mode is now decided at build time (`__DEMO_MODE__` in `vite.config.ts`), so a real build contains no demo backend, sample movies or sample places (checked by searching the build for their strings). First-load JS, gzipped: **190.8 kB → 161.4 kB**; each section is 2–9 kB on top. The rest of the first load is about 75 kB of React + router and about 60 kB of supabase-js, which the first screen needs to know who's signed in. Reaching 100–120 kB would mean loading supabase-js lazily behind the `Backend` interface; not done (see Known gaps).
   - **Lint:** `npm run lint` (ESLint 10 flat config with `react-hooks` 7, including the React Compiler rules). It lives in `tools/lint/` with its own TypeScript 6.0, because typescript-eslint can't use TypeScript 7; run `npm run lint:install` once. Everything it found is fixed: forms that reset when their dialog opens now use `useOnOpen` (Dialog.tsx) instead of effects; drafts that follow a changed saved rating or profile are adjusted during render; the offline caches are read once when the providers mount (App keys them by household); Discover's results are tied to the query they were fetched for. The few remaining `eslint-disable` comments each give a reason.
@@ -90,4 +103,5 @@ _Last updated: 2026-12-04_
 ## Known gaps / ideas
 - First-load JS is 161 kB gzipped (React + router about 75 kB, supabase-js about 60 kB). To go lower: load the Supabase backend with a dynamic import behind the `Backend` interface.
 - `npm audit` reports moderate advisories in `glob`/`minimatch`, pulled in by dev tooling only; not in the shipped app.
-- Open spec decisions (SPEC §11): manual movie-entry fallback, notifications, final branding.
+- Open spec decisions (SPEC §11): manual movie-entry fallback, notifications (Tasks reminders depend on this), final branding.
+- Tasks: the RPCs haven't run against the hosted project yet (only the in-memory test database).

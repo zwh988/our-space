@@ -12,6 +12,7 @@ Revision history
 - v1.2 (2026-12-04) — neutral colour palette for now; watched history supports logging past viewings, with an optional date.
 - v1.3 (2026-12-04) — Food places module (Google Maps search and live details; review photos).
 - v1.4 (2026-12-04) — Date ideas module (idea jar, done dates with ratings and photos, optional link to a food place).
+- v1.5 (2026-12-05) — Tasks module under Plans (shared to-dos and household reminders, optional due date, for either of us or one person, repeats).
 
 ---
 
@@ -74,6 +75,15 @@ Works like Movies, with no episode tracking (decided 2026-12-04: only whether yo
 - **Lists:** jar filters by category, cost, time and who added it; Done filters by category and "needs my rating"; sorts by added date, title, cost, time, last done or either person's tier. A "Pick from the jar" picker, also on Home as "Date night?".
 - No starter ideas are preloaded.
 
+### Tasks (added 2026-12-05)
+
+- **A task** has a title, optional notes, an optional due date (Today / Tomorrow / Pick a date / No due date; no time of day), and who it's for: either of us (the default), me, or my partner. Both of you can add, edit, tick off and delete any task.
+- **Repeats** (optional, need a due date): every N days, weeks, months or years. A repeating task never goes to Done: ticking it records who did it and moves the due date to the next date after today, skipping missed dates. Monthly and yearly repeats keep the day you set (31 Jan → 28 Feb → 31 Mar).
+- **Open / Done:** a one-off task moves to Done when ticked; Reopen moves it back. A tick can be undone straight away from the toast, and a repeating task's latest tick can be undone from its detail (the due date goes back).
+- **Lists:** Open is grouped into Overdue, Today, Next 7 days, Later and No due date; Done is grouped by the month it was done. Filters: who it's for (anyone, mine incl. either of us, partner's, either of us only), repeating or one-off, added by; on Done, done by. Sorts: due date, recently added, title (Done: recently done, title).
+- **Home:** a "To do" card with my and either-of-us tasks that are overdue or due in the next 7 days, tickable from there.
+- **Not included (decided 2026-12-05):** reminders and notifications (§11), times of day, subtasks/checklists, lists or categories, priority, attachments, private tasks, calendar sync.
+
 ### Future modules: placeholders only
 
 Visible in navigation / module overview with a consistent "planned" treatment and a short description; no half-built database tables.
@@ -81,7 +91,6 @@ Visible in navigation / module overview with a consistent "planned" treatment an
 | Module | Intended functionality |
 |---|---|
 | Calendar | Shared events and reminders |
-| Tasks | Shared to-dos and household reminders |
 | Expenses | Spending, payer, splitting, balances |
 | Budgets | Monthly and renovation budgets |
 | Memories | Photos, milestones, shared experiences |
@@ -100,7 +109,7 @@ Conventional app navigation (no virtual-house navigation):
 1. **Home** — overview, recent movies, shortcuts, upcoming features.
 2. **Watch** — a Movies / Series switch, then Discover · Watchlist · Watched (Finished for series).
 3. **Explore** — Food places and Date ideas (live); future memories.
-4. **Plans** — future calendar and tasks.
+4. **Plans** — Tasks (live); future calendar.
 5. **Household** — future expenses, budgets, household management.
 
 The home screen must be useful before future modules exist.
@@ -147,13 +156,17 @@ Household · Household members (user, display name, avatar) · Movies (one per h
 
 Food places: Food places (household's own fields + optional Google place ID) · Food visits (one per visit, date optional) · Food ratings (one per user per place: tier, optional review, up to 4 photo paths) · review photos in a private storage bucket.
 
+Date ideas: Date ideas · Date completions (one per time, date optional) · Date ratings (one per user per idea, with up to 4 photo paths).
+
+Tasks: Tasks (title, notes, optional due date, who it's for or null for either of us, optional repeat, done time and person for one-offs) · Task completions (one per tick, with the due date it fulfilled).
+
 ## 9. Milestones
 
 1. **Foundation** — project, Supabase, auth, household membership and access rules, responsive navigation and visual foundations.
 2. **Movies** — TMDB search, details, watchlist, watched history, ratings and reviews, filters and sorting, random picker.
 3. **Polish** — empty/loading/error states, responsive refinement, two-account sync testing, device testing (Fold7, iPad, desktop), PWA install.
 4. **Series** — done (2026-12-04).
-4b. **Food places** — built (2026-12-04).
+4b. **Food places** — built (2026-12-04). Date ideas — built (2026-12-04). Tasks — built (2026-12-05).
 5. **Expansion** — further modules, wall-display mode, customisation, notifications/integrations.
 
 ## 10. Out of scope for release 1
@@ -162,7 +175,7 @@ Series tracking, restaurant database, calendar integration, expenses/budgets, re
 
 ## 11. Open decisions
 
-Final name and branding · exact palette and typography (currently a neutral warm-grey palette; colourful accents may return later) · detailed filters/sorting · multiple watched dates (supported, date optional) · review media (movies: text only; food places: text + up to 4 photos) · notifications · TMDB attribution placement · manual movie-entry fallback (schema leaves room for it).
+Final name and branding · exact palette and typography (currently a neutral warm-grey palette; colourful accents may return later) · detailed filters/sorting · multiple watched dates (supported, date optional) · review media (movies: text only; food places: text + up to 4 photos) · notifications (Tasks has no reminders until this is settled) · TMDB attribution placement · manual movie-entry fallback (schema leaves room for it).
 
 ## 12. Release-1 success criteria
 

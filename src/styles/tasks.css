@@ -1,0 +1,170 @@
+/* Plans → Tasks: grouped lists with a tick box per task, the detail facts, and the Home "To do" card. */
+
+.task-group {
+  margin-bottom: 18px;
+}
+.task-group .group-title {
+  font-size: 1rem;
+  font-family: var(--font-pixel);
+  font-weight: 500;
+  color: var(--ink-2);
+  display: inline-block;
+  margin: 4px 0 8px;
+  padding: 2px 10px;
+  border-radius: 6px;
+  background: var(--sun-soft);
+}
+.task-group-overdue .group-title {
+  background: #f4e1de;
+  color: var(--danger);
+}
+
+.task-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.task-item {
+  display: flex;
+  align-items: stretch;
+  border: 2px solid var(--ink);
+  border-radius: var(--r-md);
+  background: #fff;
+  min-width: 0;
+}
+.task-item.is-done .task-open strong {
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+  color: var(--ink-2);
+}
+
+.task-check {
+  flex: none;
+  width: 52px;
+  min-height: 52px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  color: var(--ink);
+}
+.task-check-box {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2.5px solid var(--ink);
+  display: grid;
+  place-items: center;
+  background: #fff;
+  transition: background 0.15s;
+}
+.task-check.done .task-check-box {
+  background: var(--mint);
+  color: #fff;
+}
+.task-check:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+@media (hover: hover) {
+  .task-check:not(:disabled):hover .task-check-box {
+    background: var(--mint-soft);
+  }
+  .task-check.done:not(:disabled):hover .task-check-box {
+    background: var(--mint);
+  }
+}
+
+.task-open {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  padding: 8px 12px 8px 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.task-open strong {
+  overflow-wrap: anywhere;
+}
+.task-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  font-size: 0.85rem;
+  color: var(--ink-2);
+}
+.task-meta:empty {
+  display: none;
+}
+.task-overdue {
+  color: var(--danger);
+  font-weight: 700;
+}
+.task-repeat,
+.task-for {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* Detail */
+.status-overdue {
+  background: #f4e1de;
+  color: var(--danger);
+}
+.detail-meta svg {
+  vertical-align: -2px;
+}
+.task-facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 14px;
+  margin: 4px 0 12px;
+}
+.task-facts dt {
+  font-weight: 800;
+  color: var(--ink-2);
+}
+.task-facts dd {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Form */
+.repeat-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.repeat-every {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.repeat-every input {
+  width: 4.5em;
+}
+
+/* Home */
+.to-do .task-list.compact {
+  gap: 6px;
+}
+.to-do .task-item {
+  border-width: 1.5px;
+}

@@ -265,8 +265,103 @@ ok('B deletes the idea (cascades completions and ratings)', r.rows.length === 1,
 r = await as(A, `select count(*)::int n from date_ratings`)
 ok('Date ratings went with the idea', r.rows[0]?.n === 0)
 
+// --- tasks
+// The next-due cases are shared with the client's unit tests (src/lib/nextDueCases.json).
+const cases = JSON.parse(readFileSync('src/lib/nextDueCases.json', 'utf8'))
+let nextOk = 0
+for (const c of cases) {
+  r = await as(A, `select task_next_due($1, $2, $3, $4, $5)::text as d`, [c.due, c.anchor, c.unit, c.every, c.today])
+  if (r.rows[0]?.d === c.next) nextOk++
+  else console.log(`      next due "${c.name}": got ${r.rows[0]?.d ?? r.error}, expected ${c.next}`)
+}
+ok(`task_next_due matches all ${cases.length} shared cases`, nextOk === cases.length)
+
+r = await as(A, `insert into tasks (household_id, title, for_user, added_by) values ($1, 'Call the plumber', $2, $3) returning id`, [hid, B, A])
+ok('A adds a one-off task for B', !r.error, r.error)
+const tOne = r.rows[0]?.id
+r = await as(A, `insert into tasks (household_id, title, for_user, added_by) values ($1, 'For a stranger', $2, $3)`, [hid, C, A])
+ok('A task cannot be for someone outside the household', /not in this household/.test(r.error ?? ''), r.error)
+r = await as(A, `insert into tasks (household_id, title, repeat_unit, added_by) values ($1, 'Water plants', 'week', $2)`, [hid, A])
+ok('A repeat needs a due date', /repeat_needs_due/.test(r.error ?? ''), r.error)
+r = await as(A, `insert into tasks (household_id, title, due_on, repeat_unit, added_by) values ($1, 'Bad unit', '2026-12-01', 'fortnight', $2)`, [hid, A])
+ok('Unknown repeat unit is rejected', !!r.error, r.error)
+r = await as(A, `insert into tasks (household_id, title, added_by) values ($1, '', $2)`, [hid, A])
+ok('Empty task title is rejected', !!r.error, r.error)
+r = await as(C, `select id from tasks`)
+ok("C sees none of A's tasks", r.rows.length === 0, r.error)
+r = await as(C, `insert into tasks (household_id, title, added_by) values ($1, 'Intruder', $2)`, [hid, C])
+ok("C cannot add tasks to A's household", !!r.error, r.error)
+r = await as(C, `select complete_task($1, null, '2026-12-05')`, [tOne])
+ok("C cannot tick A's task", !!r.error || r.rows[0]?.complete_task === false, r.error)
+
+r = await as(B, `select complete_task($1, null, '2026-12-05') as done`, [tOne])
+ok('B ticks off a one-off task', r.rows[0]?.done === true, r.error)
+r = await as(A, `select done_at is not null as done, done_by from tasks where id = $1`, [tOne])
+ok('The one-off task is done, by B', r.rows[0]?.done === true && r.rows[0]?.done_by === B, JSON.stringify(r.rows))
+r = await as(A, `select complete_task($1, null, '2026-12-05') as done`, [tOne])
+ok('Ticking a done one-off again does nothing', r.rows[0]?.done === false, r.error)
+r = await as(A, `select id from task_completions where task_id = $1`, [tOne])
+ok('Only one completion was recorded', r.rows.length === 1, JSON.stringify(r.rows))
+const cOne = r.rows[0]?.id
+r = await as(A, `select undo_task_completion($1) as undone`, [cOne])
+ok('A reopens the task', r.rows[0]?.undone === true, r.error)
+r = await as(A, `select done_at, done_by, (select count(*)::int from task_completions where task_id = $1) n from tasks where id = $1`, [tOne])
+ok('Reopened: not done, no completions left', r.rows[0]?.done_at === null && r.rows[0]?.done_by === null && r.rows[0]?.n === 0, JSON.stringify(r.rows))
+
+r = await as(A, `update tasks set done_at = now(), done_by = $2 where id = $1 returning id`, [tOne, B])
+ok('A cannot record a tick as B', /as yourself/.test(r.error ?? ''), r.error)
+r = await as(A, `insert into task_completions (household_id, task_id, done_by) values ($1, $2, $3)`, [hid, tOne, B])
+ok('A cannot add a completion as B', !!r.error, r.error)
+
+r = await as(B, `insert into tasks (household_id, title, due_on, repeat_unit, repeat_anchor, added_by) values ($1, 'Bins out', '2026-12-01', 'week', '2026-12-01', $2) returning id`, [hid, B])
+ok('B adds a weekly task', !r.error, r.error)
+const tWeek = r.rows[0]?.id
+r = await as(A, `select complete_task($1, '2026-12-01', '2026-12-05') as done`, [tWeek])
+ok('A ticks the overdue weekly task', r.rows[0]?.done === true, r.error)
+r = await as(B, `select complete_task($1, '2026-12-01', '2026-12-05') as done`, [tWeek])
+ok('B ticking the same (stale) date at once does nothing', r.rows[0]?.done === false, r.error)
+r = await as(A, `select due_on::text d, done_at from tasks where id = $1`, [tWeek])
+ok('Weekly task moved once, past today, and stays open', r.rows[0]?.d === '2026-12-08' && r.rows[0]?.done_at === null, JSON.stringify(r.rows))
+r = await as(A, `select complete_task($1, '2026-12-08', '2026-12-05') as done`, [tWeek])
+ok('A ticks the next one early', r.rows[0]?.done === true, r.error)
+r = await as(A, `select id, due_on::text d from task_completions where task_id = $1 order by done_at, id`, [tWeek])
+ok('Each tick keeps the date it fulfilled', r.rows.map((x) => x.d).join() === '2026-12-01,2026-12-08', JSON.stringify(r.rows))
+const [cW1, cW2] = r.rows.map((x) => x.id)
+r = await as(A, `select undo_task_completion($1) as undone`, [cW1])
+ok('Undoing an older tick is refused', r.rows[0]?.undone === false, r.error)
+r = await as(B, `select undo_task_completion($1) as undone`, [cW2])
+ok('B undoes the latest tick', r.rows[0]?.undone === true, r.error)
+r = await as(A, `select due_on::text d from tasks where id = $1`, [tWeek])
+ok('Undo puts the due date back', r.rows[0]?.d === '2026-12-08', JSON.stringify(r.rows))
+r = await as(A, `update tasks set done_at = now(), done_by = $2 where id = $1`, [tWeek, A])
+ok('A repeating task cannot be marked done', /repeat_never_done/.test(r.error ?? ''), r.error)
+
+r = await as(A, `insert into tasks (household_id, title, due_on, repeat_unit, repeat_anchor, added_by) values ($1, 'Pay rent', '2027-01-31', 'month', '2027-01-31', $2) returning id`, [hid, A])
+const tMonth = r.rows[0]?.id
+await as(A, `select complete_task($1, '2027-01-31', '2027-01-31')`, [tMonth])
+await as(B, `select complete_task($1, '2027-02-28', '2027-02-28')`, [tMonth])
+r = await as(A, `select due_on::text d from tasks where id = $1`, [tMonth])
+ok('Monthly task: 31 Jan → 28 Feb → 31 Mar', r.rows[0]?.d === '2027-03-31', JSON.stringify(r.rows))
+
+r = await as(B, `delete from tasks where id = $1 returning id`, [tWeek])
+ok('B deletes a task', r.rows.length === 1, r.error)
+r = await as(A, `select count(*)::int n from task_completions where task_id = $1`, [tWeek])
+ok('Its completions went with it', r.rows[0]?.n === 0)
+
 // --- anonymous
 await db.exec(`reset role; select set_config('request.jwt.claim.sub', '', false); set role anon;`)
+try {
+  await db.query('select * from tasks')
+  ok('Anon cannot read tasks', false)
+} catch (e) {
+  ok('Anon cannot read tasks', true, e.message)
+}
+try {
+  await db.query(`select complete_task('${tOne}', null, '2026-12-05')`)
+  ok('Anon cannot call complete_task()', false)
+} catch (e) {
+  ok('Anon cannot call complete_task()', true, e.message)
+}
 try {
   await db.query('select * from food_places')
   ok('Anon cannot read food places', false)
@@ -294,7 +389,7 @@ try {
 await db.exec('reset role')
 
 r = await db.query(`select count(*)::int n from pg_publication_tables where pubname = 'supabase_realtime'`)
-ok('Realtime publication includes the 11 tables', r.rows[0].n === 11)
+ok('Realtime publication includes the 13 tables', r.rows[0].n === 13)
 
 console.log(`\n${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)

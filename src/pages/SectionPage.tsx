@@ -1,13 +1,15 @@
 import { Link } from 'react-router-dom'
-import { ArrowRight, Heart, UtensilsCrossed } from 'lucide-react'
+import { ArrowRight, CheckSquare, Heart, UtensilsCrossed } from 'lucide-react'
 import { MODULES, SECTION_MODULES } from '../lib/modules'
 import { PlaceholderCard } from '../components/PlaceholderModule'
 import { useFood } from '../state/Food'
 import { useDates } from '../state/Dates'
+import { useTasks } from '../state/Tasks'
+import { todayISO } from '../lib/format'
 
 const COPY = {
   explore: { title: 'Explore', lead: 'Discovering new things together.' },
-  plans: { title: 'Plans', lead: 'Keeping track of what’s coming up. Planned for a later release.' },
+  plans: { title: 'Plans', lead: 'Keeping track of what’s coming up.' },
   household: { title: 'Household', lead: 'Running the home together. Planned for a later release.' },
 }
 
@@ -17,6 +19,10 @@ export function SectionPage({ section }: { section: keyof typeof SECTION_MODULES
   const visited = new Set(food.data.visits.map((v) => v.placeId)).size
   const dates = useDates()
   const datesDone = new Set(dates.data.completions.map((c) => c.ideaId)).size
+  const tasks = useTasks()
+  const openTasks = tasks.data.tasks.filter((t) => !t.doneAt)
+  const today = todayISO()
+  const overdue = openTasks.filter((t) => t.dueOn && t.dueOn < today).length
   return (
     <div className="page">
       <header className="page-head">
@@ -57,6 +63,23 @@ export function SectionPage({ section }: { section: keyof typeof SECTION_MODULES
             </div>
           </Link>
           </>
+        )}
+        {section === 'plans' && (
+          <Link to="/plans/tasks" className="placeholder-card live-card">
+            <div className="placeholder-icon" style={{ background: 'var(--mint-soft)' }}>
+              <CheckSquare size={26} aria-hidden />
+            </div>
+            <div className="placeholder-text">
+              <div className="placeholder-title">
+                <h3>Tasks</h3>
+                <ArrowRight size={18} aria-hidden />
+              </div>
+              <p>Shared to-dos and household reminders.</p>
+              <p className="muted small">
+                {openTasks.length} open{overdue ? ` · ${overdue} overdue` : ''}
+              </p>
+            </div>
+          </Link>
         )}
         {SECTION_MODULES[section].map((k) => (
           <PlaceholderCard key={k} m={MODULES[k]} />

@@ -444,6 +444,17 @@ select {
 .toast .icon-btn {
   color: #fff;
 }
+.toast-action {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--r-sm, 8px);
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
 .toast-ok svg:first-child {
   color: var(--mint);
 }
