@@ -7,11 +7,12 @@ See `SPEC.md` for product requirements. This file explains how the code meets th
 ```
 Browser (React PWA, GitHub Pages)
   UI (pages/, components/)
-    └─ state/ (Session, Collection, Toasts)       ← React state only, no backend imports
+    └─ state/ (Session, Collection, Food, Toasts)       ← React state only, no backend imports
          └─ data/backend.ts  — Backend interface  ← the only seam to storage
               ├─ data/supabaseBackend.ts           (managed or self-hosted Supabase)
               └─ data/demoBackend.ts               (local demo, this browser only)
     lib/tmdb.ts — TMDB search/details via a proxy endpoint (or demo catalogue)
+    lib/places.ts — Google Places search/details/photos via a proxy endpoint (or demo places)
 
 Supabase project
   Postgres + RLS          supabase/migrations/*.sql
@@ -19,6 +20,9 @@ Supabase project
   Realtime                pushes changes to the partner's devices
   Edge Function `tmdb`    supabase/functions/tmdb — read-only TMDB proxy holding the token;
                           checks for a real user session itself (the gateway also lets the publishable key through)
+  Edge Function `places`  supabase/functions/places — read-only Google Places (New) proxy holding the key;
+                          same user check; fixed field masks; responses marked no-store
+  Storage bucket          `food-photos` (private) — review photos, <household_id>/<user_id>/<file>.jpg
 ```
 
 ## Backend coupling rules
@@ -37,6 +41,8 @@ Supabase project
   - the `supabase_realtime` publication (its setup is skipped when absent).
 - Migrations are named `<timestamp>_<name>.sql` (Supabase CLI format).
 - Shared records carry `household_id`; personal contributions (ratings) carry `user_id` too. RLS: members read the household's rows; only authors edit their own ratings. A future "private" record type adds its own owner-only policy.
+- **Food places** (`food_places`, `food_visits`, `food_ratings`) mirror the movie tables: a place is "to try" until it has a visit; visits allow repeats with an optional date; one rating per person per place. `google_place_id` is optional (places can be added by hand) and unique per household. Google's terms allow storing only the place ID, so name, cuisine, area, price and notes are the household's own editable fields; address, hours, Google rating and Google photos are fetched live through the `places` function and kept in memory only (never in the database or the offline cache).
+- **Review photos** live in the private `food-photos` bucket. `food_ratings.photos` holds up to 4 relative paths; a trigger requires each path to be in `<household_id>/<author's user_id>/`. Storage policies: members of the household (first folder) can read; you can upload only into your own folder; any member can delete household photos (deleting a shared place removes both people's reviews). The client shrinks photos to at most 1600 px JPEG before upload (EXIF, including GPS, is dropped) and shows them through short-lived signed URLs. The migration's Storage section is skipped when there's no `storage` schema.
 - **Movies and series share one set of tables.** `movies` holds any watchable title; `media_type` (`movie` | `tv`) says which, and the series-only columns (`season_count`, `episode_count`, `last_air_year`, `show_status`) are null for movies. Uniqueness is `(household_id, media_type, tmdb_id)` because TMDB movie and TV ids are separate number spaces. `watchlist_entries`, `watched_records` (for a series: when you finished it) and `movie_ratings` apply to both unchanged. The table keeps the name `movies` to avoid churning every query; the client calls the kind `MediaKind` (`src/lib/media.ts` holds the wording that differs).
 - Onboarding goes through two `security definer` RPCs: `create_household` and `join_household` (invite code, max 2 members).
 - Poster/backdrop images are stored as **TMDB relative paths**, not full URLs, so the image host can change without a data migration. The same rule applies to future uploads: store storage-relative object paths, never absolute URLs containing a hostname.
@@ -58,6 +64,8 @@ Supabase project
 | `VITE_TMDB_READ_TOKEN` | `.env.local` only, dev | Optional direct TMDB access while developing; leave empty in production |
 | `BASE_PATH` | CI | Site base path, e.g. `/our-space/` on GitHub Pages |
 | `TMDB_READ_TOKEN` | Supabase function secret | TMDB token used by the proxy |
+| `VITE_PLACES_PROXY_URL` | optional | Google Places proxy endpoint; defaults to `<VITE_SUPABASE_URL>/functions/v1/places` |
+| `GOOGLE_MAPS_API_KEY` | Supabase function secret | Google key used by the `places` proxy; restrict it to "Places API (New)" |
 
 No hosts, keys or project ids are hard-coded. With both Supabase variables empty, the app runs in demo mode.
 
@@ -81,16 +89,20 @@ Free projects pause after about a week of inactivity. `.github/workflows/keepali
 - **Database:** `pg_dump` against the project's connection string (Supabase dashboard → Connect), e.g.
   `pg_dump --no-owner --no-privileges --schema=public "$DATABASE_URL" > backup.sql`.
   `supabase db dump --data-only` also works. Auth users are in the `auth` schema; dump it separately if accounts should move too (password hashes move with it).
-- **Uploaded files:** none yet. When Storage is introduced (e.g. Memories), keep files in named buckets with relative paths in the database, so they can be copied with the Storage API / S3-compatible tools.
-- *(Proposed)* an in-app "Export our data (JSON)" button in Settings for a quick, human-readable copy.
+- **Uploaded files:** review photos in the `food-photos` bucket, referenced by relative paths. Copy the bucket with the Storage API or S3-compatible tools (Storage → S3 settings in the dashboard).
+- **In-app:** Settings → "Export our data" downloads one JSON file with movies, series, food places, visits, both people's ratings and reviews, and every review photo embedded as a data URL.
+
+## Google Places costs
+
+Billed per request by Google (a billing account is required). With fixed field masks: autocomplete requests followed by a details call share a session; opening a place's detail is one details call (it includes contact info, hours and rating, which Google prices in a higher tier) plus up to 5 photo requests. Results are kept in memory for the visit, so reopening a place doesn't call Google again until the app reloads. For two people this should stay inside Google's free monthly usage, but set a daily quota cap on the Places API and a budget alert in Google Cloud.
 
 ## Future migration to self-hosted Supabase (not in scope now)
 
 1. Stand up self-hosted Supabase (Docker) on the home server, with HTTPS on a stable hostname — the app is served over HTTPS, so an HTTP backend would be blocked as mixed content.
 2. Apply `supabase/migrations/*` in order to the new database.
 3. Copy data: `pg_dump` the `public` schema (and `auth` for existing accounts) from managed, restore into self-hosted. Keep the JWT secret consistent, or have both people sign in again.
-4. Deploy the `tmdb` edge function and set `TMDB_READ_TOKEN` on the new instance.
-5. Copy any Storage buckets.
+4. Deploy the `tmdb` and `places` edge functions and set `TMDB_READ_TOKEN` and `GOOGLE_MAPS_API_KEY` on the new instance.
+5. Copy the `food-photos` Storage bucket.
 6. Change `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` in CI and redeploy the frontend. No code changes expected.
    Disable or delete `.github/workflows/keepalive.yml`, which is no longer needed (the `keepalive()` function is harmless to keep).
 7. Consider: remote access (reverse proxy / tunnel), TLS renewal, backups of the home server, uptime (the PWA's offline read cache softens short outages), email delivery for auth if magic links/password resets are added.

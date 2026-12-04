@@ -10,6 +10,7 @@ Revision history
 - v1 — original product specification.
 - v1.1 (2026-12-04) — added §13 Primary device support and §14 Hosting, portability and future self-hosting.
 - v1.2 (2026-12-04) — neutral colour palette for now; watched history supports logging past viewings, with an optional date.
+- v1.3 (2026-12-04) — Food places module (Google Maps search and live details; review photos).
 
 ---
 
@@ -54,13 +55,21 @@ Works like Movies, with no episode tracking (decided 2026-12-04: only whether yo
 - **Finished:** the series' version of Watched. It records when you finished the show (date optional, can be logged retroactively), and you can finish it again for a rewatch.
 - **Ratings:** one S–D tier and optional review per person for the whole show.
 
+### Food places (added 2026-12-04)
+
+- **Find:** search Google Maps (Places API) from "Add a place"; picking a result fills in name, cuisine, area and price, which you can edit. Places that aren't on Google can be added by hand.
+- **To try / Visited:** a place is "to try" until you log a visit. Visits work like viewings: repeats allowed, date optional (Today / Yesterday / Pick a date / Don't remember), editable later. You can mark a place as already visited when adding it.
+- **Detail:** live from Google (needs a connection): up to 5 of Google's photos with each photographer credited, address, phone, website, opening hours, open now, and Google's star rating shown as Google's own number. "Open in Google Maps" and "Directions" links. Your own notes.
+- **Ratings:** one S–D tier, optional review and up to 4 of your own photos per person. Only the author edits their own.
+- **Lists:** filters by cuisine, area, price, who added it, and "needs my rating"; sort by added date, name, price, last visit or either person's tier; a random "Where should we eat?" picker.
+- Google's terms allow storing only the place ID; everything else from Google is fetched live and not kept. Our own fields, visits, ratings and photos are stored and work offline (photos need a connection the first time).
+
 ### Future modules: placeholders only
 
 Visible in navigation / module overview with a consistent "planned" treatment and a short description; no half-built database tables.
 
 | Module | Intended functionality |
 |---|---|
-| Food places | Places to try, visited, individual ratings and reviews |
 | Date ideas | Save, organise, mark completed |
 | Calendar | Shared events and reminders |
 | Tasks | Shared to-dos and household reminders |
@@ -81,7 +90,7 @@ Conventional app navigation (no virtual-house navigation):
 
 1. **Home** — overview, recent movies, shortcuts, upcoming features.
 2. **Watch** — a Movies / Series switch, then Discover · Watchlist · Watched (Finished for series).
-3. **Explore** — future food, date ideas, other discovery.
+3. **Explore** — Food places (live); future date ideas and memories.
 4. **Plans** — future calendar and tasks.
 5. **Household** — future expenses, budgets, household management.
 
@@ -111,6 +120,7 @@ Build a small style guide and reusable asset library first; consistent dimension
 | Layer | Technology |
 |---|---|
 | Frontend | React + TypeScript + Vite, CSS |
+| Place search and details | Google Places API (New), through a server-side proxy |
 | Backend | Supabase (PostgreSQL, Auth, Realtime, Edge Functions) — managed now, self-hostable later (§14) |
 | Movie metadata | TMDB API |
 | Hosting | GitHub Pages, deployed by GitHub Actions |
@@ -126,12 +136,15 @@ Build a small style guide and reusable asset library first; consistent dimension
 
 Household · Household members (user, display name, avatar) · Movies (one per household per TMDB id, with copied metadata) · Watchlist entries · Watched records (one per viewing, so rewatches are allowed) · Movie ratings (one per user per movie, tier + optional review, updated in place).
 
+Food places: Food places (household's own fields + optional Google place ID) · Food visits (one per visit, date optional) · Food ratings (one per user per place: tier, optional review, up to 4 photo paths) · review photos in a private storage bucket.
+
 ## 9. Milestones
 
 1. **Foundation** — project, Supabase, auth, household membership and access rules, responsive navigation and visual foundations.
 2. **Movies** — TMDB search, details, watchlist, watched history, ratings and reviews, filters and sorting, random picker.
 3. **Polish** — empty/loading/error states, responsive refinement, two-account sync testing, device testing (Fold7, iPad, desktop), PWA install.
 4. **Series** — done (2026-12-04).
+4b. **Food places** — built (2026-12-04).
 5. **Expansion** — further modules, wall-display mode, customisation, notifications/integrations.
 
 ## 10. Out of scope for release 1
@@ -140,7 +153,7 @@ Series tracking, restaurant database, calendar integration, expenses/budgets, re
 
 ## 11. Open decisions
 
-Final name and branding · exact palette and typography (currently a neutral warm-grey palette; colourful accents may return later) · detailed filters/sorting · multiple watched dates (supported, date optional) · review media (current design: text only) · notifications · TMDB attribution placement · manual movie-entry fallback (schema leaves room for it).
+Final name and branding · exact palette and typography (currently a neutral warm-grey palette; colourful accents may return later) · detailed filters/sorting · multiple watched dates (supported, date optional) · review media (movies: text only; food places: text + up to 4 photos) · notifications · TMDB attribution placement · manual movie-entry fallback (schema leaves room for it).
 
 ## 12. Release-1 success criteria
 
@@ -190,5 +203,5 @@ Requirements:
 - PostgreSQL-compatible schema; database changes only via version-controlled migrations in the repository.
 - Avoid unnecessary dependence on managed-only features. Prefer features that self-hosted Supabase also provides (Postgres, GoTrue auth, Realtime, Edge Functions, Storage) and keep their use thin and replaceable.
 - All configuration and credentials in environment variables (frontend build vars, CI secrets, server-side secrets); nothing environment-specific hard-coded.
-- The database and any uploaded files must be exportable.
+- The database and any uploaded files must be exportable (the in-app export embeds review photos).
 - Migration considerations are documented in `docs/ARCHITECTURE.md`.

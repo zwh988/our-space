@@ -1,5 +1,5 @@
 import { DEMO_MODE } from '../lib/config'
-import type { Collection, Membership, MovieMeta, SessionUser, Tier } from '../lib/types'
+import type { Collection, FoodData, FoodPlaceInput, Membership, MovieMeta, SessionUser, Tier } from '../lib/types'
 import { createDemoBackend } from './demoBackend'
 import { createSupabaseBackend } from './supabaseBackend'
 
@@ -33,6 +33,23 @@ export interface Backend {
   deleteWatched(recordId: string): Promise<void>
   saveRating(householdId: string, meta: MovieMeta, tier: Tier, review: string | null): Promise<void>
   deleteRating(movieId: string): Promise<void>
+
+  loadFood(householdId: string): Promise<FoodData>
+  /** Returns the place's id. A Google place already in the household returns the existing id. */
+  addPlace(householdId: string, input: FoodPlaceInput): Promise<string>
+  updatePlace(placeId: string, input: FoodPlaceInput): Promise<void>
+  deletePlace(placeId: string): Promise<void>
+  logVisit(householdId: string, placeId: string, visitedOn: string | null): Promise<void>
+  updateVisit(visitId: string, visitedOn: string | null): Promise<void>
+  deleteVisit(visitId: string): Promise<void>
+  saveFoodRating(householdId: string, placeId: string, tier: Tier, review: string | null, photos: string[]): Promise<void>
+  deleteFoodRating(placeId: string): Promise<void>
+  /** Stores one (already compressed) review photo; returns its storage path. */
+  uploadFoodPhoto(householdId: string, photo: Blob): Promise<string>
+  /** A URL the browser can show for a stored photo (short-lived for private storage). */
+  foodPhotoUrl(path: string): Promise<string>
+  deleteFoodPhotos(paths: string[]): Promise<void>
+  subscribeFood(householdId: string, onChange: () => void): () => void
 
   /** Headers that authenticate the signed-in user to our own server endpoints (e.g. the TMDB proxy). */
   authHeaders(): Promise<Record<string, string>>

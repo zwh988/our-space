@@ -1,0 +1,430 @@
+/* Food places. Builds on the movie layout classes (.movies, .detail, .movie-row, .rating-card …). */
+
+.food-subnav-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.food-subnav-row .subnav {
+  flex: 1 1 260px;
+}
+.add-place-btn {
+  flex: none;
+}
+@media (max-width: 479px) {
+  .add-place-btn {
+    width: 100%;
+    order: -1;
+  }
+}
+
+/* List rows */
+.place-thumb {
+  width: 56px;
+  height: 56px;
+  flex: none;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1.5px solid var(--ink);
+  background: var(--paper-2);
+}
+.place-thumb-empty {
+  display: grid;
+  place-items: center;
+  color: var(--ink-3);
+}
+.place-tiers {
+  display: inline-flex;
+  gap: 4px;
+}
+
+/* Photos (ours and Google's) */
+.photo-tile {
+  display: block;
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--paper-2);
+  border: 1.5px solid var(--line-strong);
+  padding: 0;
+}
+.photo-tile img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+button.photo-tile {
+  cursor: zoom-in;
+}
+.photo-pending {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 40px;
+  background: linear-gradient(100deg, var(--paper-2) 30%, var(--paper) 50%, var(--paper-2) 70%);
+  background-size: 300% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+@keyframes shimmer {
+  to {
+    background-position: -150% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .photo-pending {
+    animation: none;
+  }
+}
+.review-photos {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+.photo-edit {
+  position: relative;
+}
+.photo-remove {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 2px solid var(--ink);
+  background: #fff;
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+.photo-remove::after {
+  /* a 44px touch target around the small round button */
+  content: '';
+  position: absolute;
+  inset: -7px;
+}
+.photo-add {
+  aspect-ratio: 1;
+  border: 2px dashed var(--line-strong);
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--ink-2);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  padding: 4px;
+  text-align: center;
+}
+.photo-add:disabled {
+  opacity: 0.6;
+}
+
+/* Detail: hero / Google gallery */
+.place-hero {
+  margin: 0 -18px;
+  height: 200px;
+  background: linear-gradient(135deg, var(--sun-soft), var(--pink-soft));
+}
+.place-hero-empty {
+  display: grid;
+  place-items: center;
+}
+.place-hero-empty .illustration {
+  height: 150px;
+}
+.place-hero-empty .photo-pending {
+  height: 100%;
+}
+.gallery {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  background: var(--ink);
+  scrollbar-width: thin;
+}
+.gallery-item {
+  margin: 0;
+  flex: 0 0 auto;
+  height: 100%;
+  aspect-ratio: 4 / 3;
+  max-width: 86%;
+  position: relative;
+  scroll-snap-align: start;
+}
+.gallery-item:only-child {
+  max-width: 100%;
+  width: 100%;
+}
+.gallery-open {
+  border: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: zoom-in;
+  background: var(--paper-2);
+}
+.gallery-open img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.gallery-item figcaption {
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  max-width: calc(100% - 12px);
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+  font-size: 0.72rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gallery-item figcaption a {
+  color: #fff;
+}
+
+.status-open {
+  background: var(--mint-soft);
+}
+.status-shut {
+  background: var(--paper-2);
+}
+.status-closed {
+  background: var(--pink-soft);
+  color: var(--danger);
+}
+.place-notes {
+  white-space: pre-line;
+  background: var(--sun-soft);
+  border-radius: var(--r-md, 12px);
+  padding: 10px 12px;
+}
+
+.google-info {
+  margin-top: 16px;
+  padding: 12px 14px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 14px;
+  background: var(--paper);
+}
+.google-facts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.google-facts li {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  overflow-wrap: anywhere;
+}
+.google-facts svg {
+  flex: none;
+  margin-top: 3px;
+}
+.google-hours {
+  margin-top: 10px;
+}
+.google-hours summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  cursor: pointer;
+  font-weight: 700;
+}
+.google-hours ul {
+  margin: 0;
+  padding-left: 24px;
+  color: var(--ink-2);
+  font-size: 0.92rem;
+}
+.google-credit {
+  margin: 10px 0 0;
+  font-size: 0.75rem;
+  color: var(--ink-3);
+}
+.detail-danger {
+  margin: 24px 0 8px;
+  display: flex;
+  justify-content: center;
+}
+
+/* Add / edit dialog */
+.dialog-place {
+  width: min(560px, calc(100vw - 24px));
+}
+.place-search .searchbar {
+  margin-bottom: 10px;
+}
+.suggestions {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: min(50dvh, 360px);
+  overflow-y: auto;
+  border: 1.5px solid var(--line);
+  border-radius: 14px;
+}
+.suggestions li + li {
+  border-top: 1px solid var(--line);
+}
+.suggestion {
+  width: 100%;
+  min-height: 56px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+.suggestion:hover,
+.suggestion:focus-visible {
+  background: var(--paper);
+}
+.suggestion-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.suggestion-text small {
+  color: var(--ink-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.linked-place {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  color: var(--ink-2);
+  font-size: 0.9rem;
+  margin-top: 0;
+}
+.linked-place svg {
+  flex: none;
+  margin-top: 3px;
+}
+.place-fields {
+  display: grid;
+  gap: 10px;
+}
+.field-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+}
+.price-pick {
+  width: 100%;
+  max-width: 360px;
+}
+.check-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-weight: 700;
+}
+.check-row input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--grape);
+}
+
+/* Photo viewer */
+.dialog-photo {
+  width: min(960px, calc(100vw - 24px));
+}
+.photo-viewer {
+  margin: 0;
+}
+.photo-viewer img {
+  display: block;
+  max-width: 100%;
+  max-height: calc(100dvh - 160px);
+  margin: 0 auto;
+  border-radius: 10px;
+  object-fit: contain;
+}
+.photo-viewer figcaption {
+  margin-top: 8px;
+  text-align: center;
+  color: var(--ink-2);
+  font-size: 0.85rem;
+}
+
+/* Picker */
+.food-picker-stage {
+  min-height: 180px;
+  justify-content: center;
+}
+.food-picker-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 22px 26px;
+  border: 2px solid var(--ink);
+  border-radius: var(--r-lg);
+  background: var(--sun-soft);
+  box-shadow: 3px 3px 0 var(--ink);
+  text-align: center;
+  max-width: 100%;
+}
+.food-picker-card strong {
+  font-family: var(--font-display, inherit);
+  font-size: 1.35rem;
+  overflow-wrap: anywhere;
+}
+.food-picker-card span {
+  color: var(--ink-2);
+}
+.food-picker-stage.spinning .food-picker-card {
+  animation: wobble 0.18s ease-in-out infinite alternate;
+}
+.food-picker-stage.landed .food-picker-card {
+  animation: land 0.35s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+/* Explore: the live module card */
+.live-card {
+  border-style: solid;
+  border-color: var(--ink);
+  background: #fff;
+  color: inherit;
+  text-decoration: none;
+  box-shadow: 3px 3px 0 var(--ink);
+}
+.live-card:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0 var(--ink);
+}
+.live-card .placeholder-title {
+  justify-content: space-between;
+}
+
+/* No poster overlaps the food hero, so the heading starts at the edge. */
+.food .detail-head {
+  padding: 14px 0 0;
+  min-height: 0;
+}

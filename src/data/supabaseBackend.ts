@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { SUPABASE_ANON_KEY } from '../lib/config'
 import { getSupabase } from '../lib/supabase'
 import { loginToEmail } from '../lib/login'
-import type { Collection, Membership, Movie, MovieMeta, Rating, SessionUser, WatchedRecord, WatchlistEntry } from '../lib/types'
+import type { Collection, FoodData, FoodPlace, FoodPlaceInput, FoodRating, FoodVisit, Membership, Movie, MovieMeta, Rating, SessionUser, WatchedRecord, WatchlistEntry } from '../lib/types'
 import type { Backend } from './backend'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -54,6 +54,21 @@ function metaToRow(m: MovieMeta) {
     show_status: m.showStatus ?? null,
   }
 }
+
+function placeToRow(p: FoodPlaceInput) {
+  return {
+    google_place_id: p.googlePlaceId || null,
+    name: p.name,
+    cuisine: p.cuisine || null,
+    area: p.area || null,
+    price_level: p.priceLevel ?? null,
+    notes: p.notes || null,
+  }
+}
+
+const PHOTO_BUCKET = 'food-photos'
+// Signed URLs for private photos, reused until shortly before they expire.
+const signed = new Map<string, { url: string; until: number }>()
 
 function check<T>(res: { data: T; error: any }): T {
   if (res.error) throw new Error(res.error.message || 'Request failed')
@@ -221,6 +236,134 @@ export function createSupabaseBackend(): Backend {
     async deleteRating(movieId) {
       const me = await uid()
       check(await sb().from('movie_ratings').delete().eq('movie_id', movieId).eq('user_id', me))
+    },
+
+    async loadFood(householdId): Promise<FoodData> {
+      const [places, visits, ratings] = await Promise.all([
+        sb().from('food_places').select('*').eq('household_id', householdId),
+        sb().from('food_visits').select('id,place_id,visited_on,added_by,created_at').eq('household_id', householdId),
+        sb().from('food_ratings').select('id,place_id,user_id,tier,review,photos,updated_at').eq('household_id', householdId),
+      ])
+      return {
+        places: (check(places) as any[]).map(
+          (r): FoodPlace => ({
+            id: r.id,
+            googlePlaceId: r.google_place_id,
+            name: r.name,
+            cuisine: r.cuisine,
+            area: r.area,
+            priceLevel: r.price_level,
+            notes: r.notes,
+            addedBy: r.added_by,
+            createdAt: r.created_at,
+          }),
+        ),
+        visits: (check(visits) as any[]).map(
+          (r): FoodVisit => ({ id: r.id, placeId: r.place_id, visitedOn: r.visited_on, addedBy: r.added_by, createdAt: r.created_at }),
+        ),
+        ratings: (check(ratings) as any[]).map(
+          (r): FoodRating => ({
+            id: r.id,
+            placeId: r.place_id,
+            userId: r.user_id,
+            tier: r.tier,
+            review: r.review,
+            photos: r.photos ?? [],
+            updatedAt: r.updated_at,
+          }),
+        ),
+      }
+    },
+
+    async addPlace(householdId, input) {
+      const me = await uid()
+      const res = await sb()
+        .from('food_places')
+        .insert({ ...placeToRow(input), household_id: householdId, added_by: me })
+        .select('id')
+        .single()
+      if (res.error) {
+        // Already on the list (perhaps the other partner added it at the same moment).
+        if (res.error.code === '23505' && input.googlePlaceId) {
+          const again = check(
+            await sb().from('food_places').select('id').eq('household_id', householdId).eq('google_place_id', input.googlePlaceId).single(),
+          ) as { id: string }
+          return again.id
+        }
+        throw new Error(res.error.message)
+      }
+      return (res.data as { id: string }).id
+    },
+
+    async updatePlace(placeId, input) {
+      check(await sb().from('food_places').update(placeToRow(input)).eq('id', placeId))
+    },
+
+    async deletePlace(placeId) {
+      check(await sb().from('food_places').delete().eq('id', placeId))
+    },
+
+    async logVisit(householdId, placeId, visitedOn) {
+      const me = await uid()
+      check(await sb().from('food_visits').insert({ household_id: householdId, place_id: placeId, visited_on: visitedOn, added_by: me }))
+    },
+
+    async updateVisit(visitId, visitedOn) {
+      check(await sb().from('food_visits').update({ visited_on: visitedOn }).eq('id', visitId))
+    },
+
+    async deleteVisit(visitId) {
+      check(await sb().from('food_visits').delete().eq('id', visitId))
+    },
+
+    async saveFoodRating(householdId, placeId, tier, review, photos) {
+      const me = await uid()
+      check(
+        await sb()
+          .from('food_ratings')
+          .upsert({ household_id: householdId, place_id: placeId, user_id: me, tier, review, photos }, { onConflict: 'place_id,user_id' }),
+      )
+    },
+
+    async deleteFoodRating(placeId) {
+      const me = await uid()
+      check(await sb().from('food_ratings').delete().eq('place_id', placeId).eq('user_id', me))
+    },
+
+    async uploadFoodPhoto(householdId, photo) {
+      const me = await uid()
+      const ext = photo.type === 'image/webp' ? 'webp' : photo.type === 'image/png' ? 'png' : 'jpg'
+      const path = `${householdId}/${me}/${crypto.randomUUID()}.${ext}`
+      check(await sb().storage.from(PHOTO_BUCKET).upload(path, photo, { contentType: photo.type || 'image/jpeg', upsert: false }))
+      return path
+    },
+
+    async foodPhotoUrl(path) {
+      const hit = signed.get(path)
+      if (hit && hit.until > Date.now()) return hit.url
+      const ttl = 60 * 60 * 24 // a day
+      const data = check(await sb().storage.from(PHOTO_BUCKET).createSignedUrl(path, ttl)) as { signedUrl: string }
+      signed.set(path, { url: data.signedUrl, until: Date.now() + (ttl - 600) * 1000 })
+      return data.signedUrl
+    },
+
+    async deleteFoodPhotos(paths) {
+      if (paths.length === 0) return
+      check(await sb().storage.from(PHOTO_BUCKET).remove(paths))
+      for (const p of paths) signed.delete(p)
+    },
+
+    subscribeFood(householdId, onChange) {
+      const filter = `household_id=eq.${householdId}`
+      const channel = sb().channel(`food-${householdId}`)
+      for (const table of ['food_places', 'food_visits', 'food_ratings']) {
+        channel.on('postgres_changes', { event: '*', schema: 'public', table, filter }, () => onChange())
+        channel.on('postgres_changes', { event: 'DELETE', schema: 'public', table }, () => onChange())
+      }
+      channel.subscribe()
+      return () => {
+        void sb().removeChannel(channel)
+      }
     },
 
     async authHeaders() {

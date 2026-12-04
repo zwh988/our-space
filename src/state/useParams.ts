@@ -61,3 +61,31 @@ export function useKind(): MediaKind {
   const { pathname } = useLocation()
   return kindFromPath(pathname.split('/')[1])
 }
+
+/** Open / close the food place detail panel (`?p=<place id>`). Opening pushes history so Back closes it. */
+export function usePlaceDetail(): { placeId: string | null; open(id: string): void; close(): void } {
+  const [params, setParams] = useSearchParams()
+  const placeId = params.get('p') || null
+  const open = useCallback(
+    (id: string) =>
+      setParams((prev) => {
+        const next = new URLSearchParams(prev)
+        next.set('p', id)
+        return next
+      }),
+    [setParams],
+  )
+  const close = useCallback(
+    () =>
+      setParams(
+        (prev) => {
+          const next = new URLSearchParams(prev)
+          next.delete('p')
+          return next
+        },
+        { replace: true },
+      ),
+    [setParams],
+  )
+  return { placeId, open, close }
+}

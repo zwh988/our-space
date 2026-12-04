@@ -148,3 +148,22 @@ export function Loading({ label = 'Loading' }: { label?: string }) {
     </div>
   )
 }
+
+/** Food places: a steaming noodle bowl with chopsticks. */
+export function BowlArt({ label = 'A noodle bowl' }: { label?: string }) {
+  return (
+    <Frame label={label}>
+      <path d="M58 30 q-6 -8 0 -16 M78 26 q-6 -8 0 -16 M98 30 q-6 -8 0 -16" fill="none" {...S} strokeWidth={2.5} opacity=".55" />
+      <path d="M112 18 L70 62 M124 24 L78 64" {...S} strokeWidth={4} />
+      <path d="M30 58 h100 a50 44 0 0 1 -100 0z" fill="#c9908f" {...S} />
+      <path d="M38 58 q12 -10 24 0 q12 -10 24 0 q12 -10 24 0 q8 -7 14 -2" fill="none" {...S} strokeWidth={2.5} />
+      <ellipse cx="80" cy="58" rx="50" ry="6" fill="#f3eee1" {...S} />
+      <circle cx="62" cy="57" r="6" fill="#fff" {...S} strokeWidth={2} />
+      <circle cx="62" cy="57" r="2.6" fill="#d6b874" />
+      <path d="M92 54 l10 2 l-4 5z" fill="#86a897" {...S} strokeWidth={2} />
+      <rect x="64" y="98" width="32" height="6" rx="3" fill="#c9908f" {...S} />
+      {spark(24, 32)}
+      {spark(140, 88, 5, '#86a897')}
+    </Frame>
+  )
+}

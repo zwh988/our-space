@@ -3,6 +3,14 @@
 _Last updated: 2026-12-04_
 
 ## Latest changes
+- **Food places** (2026-12-04): Explore → Food places is live, with **To try** and **Visited** tabs.
+  - "Add a place" searches Google Maps and prefills name, cuisine, area and price, which you can edit. Places can also be added by hand, and marked as already visited when added.
+  - The detail shows live Google data: up to 5 photos with credits, address, phone, website, hours, open now, and Google's star rating. It has "Open in Google Maps" and Directions links, visits (repeats allowed, date optional), and both people's S–D tier, review and up to 4 of their own photos.
+  - Filters (cuisine, area, price, added by, needs my rating), sorts (including either person's tier) and a "Where should we eat?" picker. Home's "Waiting for your rating" now includes places. The JSON export includes food data and embeds review photos.
+  - Schema: migration `20261204160000_food_places.sql` adds `food_places`, `food_visits`, `food_ratings`, the private `food-photos` bucket and its policies. `npm run test:db` (now with a Storage stub) runs 71 checks, all passing.
+  - New edge function `supabase/functions/places` proxies Google Places (New) with a server-side key.
+  - Verified in demo mode at desktop and 344 px: add via search, add as visited, rate with a photo, photo viewer, Google gallery, Home list, and fold 344 ↔ 880 keeping a review draft. No console errors. The export button wasn't clicked (it downloads a file).
+  - **Not live yet.** The owner still needs to: create the Google key, set the secret, deploy `places`, and push the migration. Real Google results and real Storage uploads are untested until then.
 - **Series** (2026-12-04): the Movies tab is now **Watch**, with a Movies / Series switch. There is no episode tracking, by the owner's choice: a series is either on the watchlist or finished. Each person gives it one S–D rating for the whole show.
   - Schema: migration `20261204150000_series.sql` adds `media_type` and the series columns to `movies`, and changes uniqueness to include the kind. `npm run test:db` now runs 44 checks, all passing.
   - The TMDB proxy allows `search/tv`, `tv/{id}`, `genre/tv/list` and `trending/tv/*`.
@@ -63,3 +71,5 @@ _Last updated: 2026-12-04_
 - JS bundle is about 580 kB (170 kB gzipped). Route-level code splitting would help.
 - No automated tests yet.
 - Open spec decisions (SPEC §11): manual movie-entry fallback, notifications, final branding.
+- Escape inside a dialog also closes the detail panel behind it (movies and food). Small, pre-existing.
+- After adding a place as already visited, the URL stays on the To try tab while its detail is open.

@@ -1,4 +1,4 @@
-import type { Collection, Membership, Movie, MovieMeta, Rating, SessionUser, WatchedRecord, WatchlistEntry } from '../lib/types'
+import type { Collection, FoodData, FoodPlace, FoodRating, Membership, Movie, MovieMeta, Rating, SessionUser, WatchedRecord, WatchlistEntry } from '../lib/types'
 import type { Backend } from './backend'
 import { DEMO_CATALOGUE, DEMO_SERIES } from './demoCatalogue'
 import { withKind } from '../lib/media'
@@ -102,6 +102,76 @@ function load(): DemoDb {
 function save(db: DemoDb) {
   localStorage.setItem(KEY, JSON.stringify(db))
   window.dispatchEvent(new Event('our-space-demo-change'))
+}
+
+/* ---- Food places (kept under its own key so older demo data stays valid) ---- */
+
+const FOOD_KEY = 'our-space-demo-food-v1'
+
+function seedFood(): FoodData {
+  const [a, s] = DEMO_USERS.map((u) => u.id)
+  const place = (p: Partial<FoodPlace> & Pick<FoodPlace, 'name'>, by: string, ago: number): FoodPlace => ({
+    id: uuid(),
+    googlePlaceId: null,
+    cuisine: null,
+    area: null,
+    priceLevel: null,
+    notes: null,
+    addedBy: by,
+    createdAt: daysAgo(ago),
+    ...p,
+  })
+  const ramen = place({ googlePlaceId: 'demo-place-ramen', name: 'Noodle Lantern', cuisine: 'Ramen', area: 'Old Town', priceLevel: 2 }, a, 60)
+  const pizza = place({ googlePlaceId: 'demo-place-pizza', name: 'Forno Piccolo', cuisine: 'Pizza', area: 'Riverside', priceLevel: 2 }, s, 45)
+  const bakery = place({ googlePlaceId: 'demo-place-bakery', name: 'Crumb & Co.', cuisine: 'Bakery', area: 'Riverside', priceLevel: 1 }, s, 12)
+  const cafe = place({ googlePlaceId: 'demo-place-cafe', name: 'The Paper Crane Café', cuisine: 'Cafe', area: 'Northfield', priceLevel: 1, notes: 'Sam’s friend says the matcha cake is unreal.' }, s, 5)
+  const thai = place({ googlePlaceId: 'demo-place-thai', name: 'Little Basil', cuisine: 'Thai', area: 'Eastgate', priceLevel: 2 }, a, 9)
+  const tapas = place({ googlePlaceId: 'demo-place-tapas', name: 'Casa Azul Tapas', cuisine: 'Spanish', area: 'Old Town', priceLevel: 3, notes: 'Anniversary idea? Book ahead.' }, a, 2)
+  const stall = place({ name: 'Night market skewer stall', cuisine: 'Street food', area: 'Chinatown', priceLevel: 1, notes: 'Only on Fridays.' }, s, 20)
+  const r = (placeId: string, userId: string, tier: FoodRating['tier'], review: string | null, ago: number): FoodRating => ({
+    id: uuid(),
+    placeId,
+    userId,
+    tier,
+    review,
+    photos: [],
+    updatedAt: daysAgo(ago),
+  })
+  return {
+    places: [ramen, pizza, bakery, cafe, thai, tapas, stall],
+    visits: [
+      { id: uuid(), placeId: ramen.id, visitedOn: dateAgo(50), addedBy: a, createdAt: daysAgo(50) },
+      { id: uuid(), placeId: ramen.id, visitedOn: dateAgo(14), addedBy: s, createdAt: daysAgo(14) },
+      { id: uuid(), placeId: pizza.id, visitedOn: null, addedBy: s, createdAt: daysAgo(40) },
+      { id: uuid(), placeId: bakery.id, visitedOn: dateAgo(3), addedBy: s, createdAt: daysAgo(3) },
+    ],
+    ratings: [
+      r(ramen.id, a, 'S', 'The broth! Get the spicy miso and an extra egg.', 13),
+      r(ramen.id, s, 'A', 'Queue was long but worth it.', 13),
+      r(pizza.id, a, 'B', null, 39),
+      r(bakery.id, s, 'A', 'Cardamom buns sell out by 10.', 2),
+    ],
+  }
+}
+
+function loadFoodDb(): FoodData {
+  try {
+    const raw = localStorage.getItem(FOOD_KEY)
+    if (raw) return JSON.parse(raw) as FoodData
+  } catch {
+    /* fall through to a fresh seed */
+  }
+  const db = seedFood()
+  saveFoodDb(db)
+  return db
+}
+
+function saveFoodDb(db: FoodData) {
+  try {
+    localStorage.setItem(FOOD_KEY, JSON.stringify(db))
+  } catch {
+    throw new Error('The demo’s browser storage is full. Remove some photos or reset the demo data.')
+  }
 }
 
 const authListeners = new Set<(u: SessionUser | null) => void>()
@@ -240,6 +310,107 @@ export function createDemoBackend(): Backend {
       save(db)
     },
 
+    async loadFood() {
+      await wait()
+      return loadFoodDb()
+    },
+
+    async addPlace(_hid, input) {
+      await wait()
+      const db = loadFoodDb()
+      const existing = input.googlePlaceId ? db.places.find((p) => p.googlePlaceId === input.googlePlaceId) : undefined
+      if (existing) return existing.id
+      const place: FoodPlace = { ...input, id: uuid(), addedBy: me(), createdAt: new Date().toISOString() }
+      db.places.push(place)
+      saveFoodDb(db)
+      return place.id
+    },
+
+    async updatePlace(placeId, input) {
+      await wait()
+      const db = loadFoodDb()
+      const p = db.places.find((x) => x.id === placeId)
+      if (p) Object.assign(p, input)
+      saveFoodDb(db)
+    },
+
+    async deletePlace(placeId) {
+      await wait()
+      const db = loadFoodDb()
+      db.places = db.places.filter((p) => p.id !== placeId)
+      db.visits = db.visits.filter((v) => v.placeId !== placeId)
+      db.ratings = db.ratings.filter((r) => r.placeId !== placeId)
+      saveFoodDb(db)
+    },
+
+    async logVisit(_hid, placeId, visitedOn) {
+      await wait()
+      const db = loadFoodDb()
+      db.visits.push({ id: uuid(), placeId, visitedOn, addedBy: me(), createdAt: new Date().toISOString() })
+      saveFoodDb(db)
+    },
+
+    async updateVisit(visitId, visitedOn) {
+      await wait()
+      const db = loadFoodDb()
+      const v = db.visits.find((x) => x.id === visitId)
+      if (v) v.visitedOn = visitedOn
+      saveFoodDb(db)
+    },
+
+    async deleteVisit(visitId) {
+      await wait()
+      const db = loadFoodDb()
+      db.visits = db.visits.filter((v) => v.id !== visitId)
+      saveFoodDb(db)
+    },
+
+    async saveFoodRating(_hid, placeId, tier, review, photos) {
+      await wait()
+      const db = loadFoodDb()
+      const uid = me()
+      const now = new Date().toISOString()
+      const existing = db.ratings.find((r) => r.placeId === placeId && r.userId === uid)
+      if (existing) Object.assign(existing, { tier, review, photos, updatedAt: now })
+      else db.ratings.push({ id: uuid(), placeId, userId: uid, tier, review, photos, updatedAt: now })
+      saveFoodDb(db)
+    },
+
+    async deleteFoodRating(placeId) {
+      await wait()
+      const db = loadFoodDb()
+      const uid = me()
+      db.ratings = db.ratings.filter((r) => !(r.placeId === placeId && r.userId === uid))
+      saveFoodDb(db)
+    },
+
+    // Demo photos are stored inline as data URLs; the "path" is the image itself.
+    async uploadFoodPhoto(_hid, photo) {
+      await wait()
+      return await new Promise<string>((resolve, reject) => {
+        const fr = new FileReader()
+        fr.onload = () => resolve(String(fr.result))
+        fr.onerror = () => reject(new Error('Could not read the photo'))
+        fr.readAsDataURL(photo)
+      })
+    },
+
+    async foodPhotoUrl(path) {
+      return path
+    },
+
+    async deleteFoodPhotos() {
+      /* inline photos disappear with the rating */
+    },
+
+    subscribeFood(_hid, onChange) {
+      const onStorage = (e: StorageEvent) => {
+        if (e.key === FOOD_KEY) onChange()
+      }
+      window.addEventListener('storage', onStorage)
+      return () => window.removeEventListener('storage', onStorage)
+    },
+
     async authHeaders() {
       return {}
     },
@@ -257,4 +428,5 @@ export function createDemoBackend(): Backend {
 
 export function resetDemo() {
   localStorage.removeItem(KEY)
+  localStorage.removeItem(FOOD_KEY)
 }

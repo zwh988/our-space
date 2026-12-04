@@ -69,22 +69,7 @@ function RatingForm({ meta, rating, onDone, startOpen }: { meta: MovieMeta; rati
 
   return (
     <div className="rating-form">
-      <div className="tier-picker" role="radiogroup" aria-label="Your tier">
-        {TIERS.map((t) => (
-          <button
-            key={t.tier}
-            role="radio"
-            aria-checked={tier === t.tier}
-            className={`tier-option ${tier === t.tier ? 'selected' : ''}`}
-            style={{ ['--tier' as string]: t.color, ['--tier-ink' as string]: t.ink }}
-            onClick={() => setTier(t.tier)}
-          >
-            <span className="tier-option-letter">{t.tier}</span>
-            <span className="tier-option-label">{t.label}</span>
-          </button>
-        ))}
-      </div>
-      {tier && <p className="tier-meaning">{TIERS.find((t) => t.tier === tier)!.meaning}</p>}
+      <TierPicker tier={tier} onChange={setTier} />
       <label className="field">
         <span>Review (optional)</span>
         <textarea value={review} onChange={(e) => setReview(e.target.value)} rows={3} maxLength={4000} placeholder="What stuck with you?" />
@@ -118,5 +103,30 @@ function RatingForm({ meta, rating, onDone, startOpen }: { meta: MovieMeta; rati
         />
       )}
     </div>
+  )
+}
+
+/** The S–D choice used by every rating form. */
+export function TierPicker({ tier, onChange }: { tier: Tier | null; onChange(t: Tier): void }) {
+  return (
+    <>
+      <div className="tier-picker" role="radiogroup" aria-label="Your tier">
+        {TIERS.map((t) => (
+          <button
+            key={t.tier}
+            type="button"
+            role="radio"
+            aria-checked={tier === t.tier}
+            className={`tier-option ${tier === t.tier ? 'selected' : ''}`}
+            style={{ ['--tier' as string]: t.color, ['--tier-ink' as string]: t.ink }}
+            onClick={() => onChange(t.tier)}
+          >
+            <span className="tier-option-letter">{t.tier}</span>
+            <span className="tier-option-label">{t.label}</span>
+          </button>
+        ))}
+      </div>
+      {tier && <p className="tier-meaning">{TIERS.find((t) => t.tier === tier)!.meaning}</p>}
+    </>
   )
 }

@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowRight, Bookmark, Dices, Eye, Film, Search, Star, Tv } from 'lucide-react'
+import { ArrowRight, Bookmark, Dices, Eye, Film, Search, Star, Tv, UtensilsCrossed } from 'lucide-react'
 import type { Movie } from '../lib/types'
 import { useCollection } from '../state/Collection'
+import { useFood } from '../state/Food'
 import { useSession } from '../state/Session'
 import { MovieCard } from '../components/MovieCard'
 import { PixelAvatar } from '../components/PixelAvatar'
@@ -19,6 +20,7 @@ function greeting() {
 
 export function Home() {
   const c = useCollection()
+  const food = useFood()
   const { me, partner, membership, user } = useSession()
   const nav = useNavigate()
   const [picker, setPicker] = useState(false)
@@ -47,6 +49,28 @@ export function Home() {
   // "Movie night" picks from movies only.
   const movieWatchlist = watchlist.filter((m) => m.kind === 'movie')
   const needsMyRating = recentWatched.filter(({ m }) => !c.ratings(m.id).some((r) => r.userId === user?.id))
+  // Movies, series and food places you've been to but haven't rated, newest first.
+  const waiting = [
+    ...needsMyRating.map(({ m, w }) => ({
+      key: m.id,
+      title: m.title,
+      date: w.watchedOn,
+      sub: w.watchedOn ? `${KIND[m.kind].watchedVerb} ${formatDate(w.watchedOn, { day: 'numeric', month: 'short' })}` : KIND[m.kind].watchedVerb,
+      go: () => openMovie(m, 'watched'),
+    })),
+    ...food.data.places
+      .filter((p) => food.visits(p.id).length > 0 && !food.ratings(p.id).some((r) => r.userId === user?.id))
+      .map((p) => {
+        const d = food.visits(p.id)[0].visitedOn
+        return {
+          key: p.id,
+          title: p.name,
+          date: d,
+          sub: d ? `Visited ${formatDate(d, { day: 'numeric', month: 'short' })}` : 'Visited',
+          go: () => nav(`/explore/food/visited?p=${p.id}`),
+        }
+      }),
+  ].sort((a, b) => compareWatchedDesc(a.date, b.date))
   const watchedCount = recentWatched.length
   const ratedCount = c.data.ratings.filter((r) => r.userId === user?.id).length
 
@@ -107,15 +131,15 @@ export function Home() {
           </div>
         </section>
 
-        {needsMyRating.length > 0 && (
+        {waiting.length > 0 && (
           <section className="card">
             <h2>Waiting for your rating</h2>
             <ul className="mini-list">
-              {needsMyRating.slice(0, 4).map(({ m, w }) => (
-                <li key={m.id}>
-                  <button className="mini-row" onClick={() => openMovie(m, 'watched')}>
-                    <span>{m.title}</span>
-                    <span className="muted small">{w.watchedOn ? `${KIND[m.kind].watchedVerb} ${formatDate(w.watchedOn, { day: 'numeric', month: 'short' })}` : KIND[m.kind].watchedVerb}</span>
+              {waiting.slice(0, 4).map((x) => (
+                <li key={x.key}>
+                  <button className="mini-row" onClick={x.go}>
+                    <span>{x.title}</span>
+                    <span className="muted small">{x.sub}</span>
                     <ArrowRight size={16} aria-hidden />
                   </button>
                 </li>
@@ -180,6 +204,15 @@ export function Home() {
               </span>
               <span>
                 <strong>Series</strong>
+                <small>Ready</small>
+              </span>
+            </Link>
+            <Link to="/explore/food" className="module-tile live">
+              <span className="module-icon" style={{ background: 'var(--grape-soft)' }}>
+                <UtensilsCrossed size={20} aria-hidden />
+              </span>
+              <span>
+                <strong>Food places</strong>
                 <small>Ready</small>
               </span>
             </Link>

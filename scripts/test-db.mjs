@@ -18,6 +18,14 @@ await db.exec(`
   grant usage on schema auth to authenticated, anon;
   grant execute on function auth.uid() to authenticated, anon;
   create publication supabase_realtime;
+
+  -- Minimal stand-in for Supabase Storage: buckets, objects with RLS on.
+  create schema storage;
+  create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
+  create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text references storage.buckets(id), name text, owner_id text default current_setting('request.jwt.claim.sub', true));
+  alter table storage.objects enable row level security;
+  grant usage on schema storage to authenticated, anon;
+  grant select, insert, update, delete on storage.objects to authenticated;
 `)
 
 for (const f of readdirSync(migDir).filter((f) => f.endsWith('.sql')).sort()) {
@@ -155,8 +163,78 @@ ok('C cannot read the household ratings', r.rows[0]?.n === 0)
 r = await as(B, `delete from movie_ratings where user_id = '${A}' returning *`)
 ok("B cannot delete A's rating", r.rows.length === 0)
 
+
+// --- food places
+r = await as(A, `insert into food_places (household_id, google_place_id, name, cuisine, price_level, added_by) values ($1, 'ChIJabc', 'Ramen Bar', 'Ramen', 2, $2) returning id`, [hid, A])
+ok('A adds a food place', !r.error, r.error)
+const pid = r.rows[0]?.id
+r = await as(B, `insert into food_places (household_id, google_place_id, name, added_by) values ($1, 'ChIJabc', 'Ramen Bar', $2)`, [hid, B])
+ok('Same Google place cannot be added twice to a household', /duplicate|unique/.test(r.error ?? ''), r.error)
+r = await as(B, `insert into food_places (household_id, name, added_by) values ($1, 'Street stall', $2), ($1, 'Another stall', $2)`, [hid, B])
+ok('Places added by hand (no Google ID) are allowed', !r.error, r.error)
+r = await as(A, `insert into food_places (household_id, name, price_level, added_by) values ($1, 'Pricey', 5, $2)`, [hid, A])
+ok('Price level above 4 is rejected', !!r.error, r.error)
+r = await as(C, `select id from food_places`)
+ok("C cannot see A's places", r.rows.length === 0, r.error)
+r = await as(C, `insert into food_places (household_id, name, added_by) values ($1, 'Intruder', $2)`, [hid, C])
+ok("C cannot add places to A's household", !!r.error, r.error)
+r = await as(B, `insert into food_places (household_id, name, added_by) values ($1, 'Fake', $2)`, [hid, A])
+ok('B cannot add a place pretending to be A', !!r.error, r.error)
+r = await as(B, `update food_places set notes = 'Book ahead' where id = $1 returning id`, [pid])
+ok('B edits a shared place', r.rows.length === 1, r.error)
+
+r = await as(B, `insert into food_visits (household_id, place_id, visited_on, added_by) values ($1, $2, null, $3)`, [hid, pid, B])
+ok('B logs a visit with no date', !r.error, r.error)
+r = await as(C, `insert into food_places (household_id, name, added_by) values ($1, 'C place', $2) returning id`, [hidC, C])
+const pidC = r.rows[0]?.id
+r = await as(A, `insert into food_visits (household_id, place_id, added_by) values ($1, $2, $3)`, [hid, pidC, A])
+ok("A visit can't reference another household's place", !!r.error, r.error)
+
+const okPath = `${hid}/${A}/p1.jpg`
+r = await as(A, `insert into food_ratings (household_id, place_id, user_id, tier, review, photos) values ($1, $2, $3, 'S', 'Broth!', $4)`, [hid, pid, A, [okPath]])
+ok('A rates a place with a photo', !r.error, r.error)
+r = await as(B, `insert into food_ratings (household_id, place_id, user_id, tier, photos) values ($1, $2, $3, 'B', $4)`, [hid, pid, B, [okPath]])
+ok("B cannot attach A's photo to their rating", /own folder/.test(r.error ?? ''), r.error)
+r = await as(B, `insert into food_ratings (household_id, place_id, user_id, tier, photos) values ($1, $2, $3, 'B', $4)`, [hid, pid, B, [`${hid}/${B}/1.jpg`, `${hid}/${B}/2.jpg`, `${hid}/${B}/3.jpg`, `${hid}/${B}/4.jpg`, `${hid}/${B}/5.jpg`]])
+ok('More than 4 photos is rejected', !!r.error, r.error)
+r = await as(B, `insert into food_ratings (household_id, place_id, user_id, tier) values ($1, $2, $3, 'B')`, [hid, pid, B])
+ok('B rates independently', !r.error, r.error)
+r = await as(B, `update food_ratings set tier = 'D' where user_id = '${A}' returning *`)
+ok("B cannot change A's place rating", r.rows.length === 0)
+r = await as(C, `select count(*)::int n from food_ratings`)
+ok('C cannot read the household place ratings', r.rows[0]?.n === 0)
+
+// --- review photos in Storage
+r = await db.query(`select public, allowed_mime_types from storage.buckets where id = 'food-photos'`)
+ok('food-photos bucket exists and is private', r.rows.length === 1 && r.rows[0].public === false)
+r = await as(A, `insert into storage.objects (bucket_id, name) values ('food-photos', $1)`, [okPath])
+ok('A uploads into own folder', !r.error, r.error)
+r = await as(B, `insert into storage.objects (bucket_id, name) values ('food-photos', $1)`, [`${hid}/${A}/sneaky.jpg`])
+ok("B cannot upload into A's folder", !!r.error, r.error)
+r = await as(C, `insert into storage.objects (bucket_id, name) values ('food-photos', $1)`, [`${hid}/${C}/x.jpg`])
+ok("C cannot upload into A's household", !!r.error, r.error)
+r = await as(C, `insert into storage.objects (bucket_id, name) values ('food-photos', $1)`, [`not-a-uuid/${C}/x.jpg`])
+ok('Malformed folder is rejected', !!r.error, r.error)
+r = await as(B, `select name from storage.objects where bucket_id = 'food-photos'`)
+ok("B sees A's household photos", r.rows.length === 1, r.error)
+r = await as(C, `select name from storage.objects where bucket_id = 'food-photos'`)
+ok("C sees none of A's household photos", r.rows.length === 0, r.error)
+r = await as(C, `delete from storage.objects returning id`)
+ok("C cannot delete A's household photos", r.rows.length === 0, r.error)
+
+r = await as(A, `delete from food_places where id = $1 returning id`, [pid])
+ok('A deletes the place (cascades visits and ratings)', r.rows.length === 1, r.error)
+r = await as(B, `select count(*)::int n from food_ratings`)
+ok('Ratings went with the place', r.rows[0]?.n === 0)
+
 // --- anonymous
 await db.exec(`reset role; select set_config('request.jwt.claim.sub', '', false); set role anon;`)
+try {
+  await db.query('select * from food_places')
+  ok('Anon cannot read food places', false)
+} catch (e) {
+  ok('Anon cannot read food places', true, e.message)
+}
 try {
   await db.query('select * from movies')
   ok('Anon cannot read movies', false)
@@ -178,7 +256,7 @@ try {
 await db.exec('reset role')
 
 r = await db.query(`select count(*)::int n from pg_publication_tables where pubname = 'supabase_realtime'`)
-ok('Realtime publication includes the 5 tables', r.rows[0].n === 5)
+ok('Realtime publication includes the 8 tables', r.rows[0].n === 8)
 
 console.log(`\n${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)

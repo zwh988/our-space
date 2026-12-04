@@ -84,3 +84,48 @@ export interface SessionUser {
   id: string
   email: string | null
 }
+
+/* ---------------------------------------------------------------------------
+ * Food places
+ * ------------------------------------------------------------------------- */
+
+/** The household's own fields for a place. Google details are fetched live, never stored. */
+export interface FoodPlaceInput {
+  googlePlaceId: string | null
+  name: string
+  cuisine: string | null
+  area: string | null
+  priceLevel: number | null // 1–4
+  notes: string | null
+}
+
+export interface FoodPlace extends FoodPlaceInput {
+  id: string
+  addedBy: string | null
+  createdAt: string
+}
+
+export interface FoodVisit {
+  id: string
+  placeId: string
+  visitedOn: string | null // YYYY-MM-DD; null = visited, date not remembered
+  addedBy: string | null
+  createdAt: string
+}
+
+export interface FoodRating {
+  id: string
+  placeId: string
+  userId: string
+  tier: Tier
+  review: string | null
+  /** Storage paths of the author's own photos (at most 4). */
+  photos: string[]
+  updatedAt: string
+}
+
+export interface FoodData {
+  places: FoodPlace[]
+  visits: FoodVisit[]
+  ratings: FoodRating[]
+}

@@ -5,6 +5,7 @@ import { resetDemo } from '../data/demoBackend'
 import { DEMO_MODE } from '../lib/config'
 import { useSession } from '../state/Session'
 import { useCollection } from '../state/Collection'
+import { useFood } from '../state/Food'
 import { useToast } from '../state/Toasts'
 import { AVATARS, AVATAR_KEYS, PixelAvatar } from '../components/PixelAvatar'
 import { errorMessage, formatDate, todayISO } from '../lib/format'
@@ -29,11 +30,13 @@ export function AvatarPicker({ value, onChange }: { value: string; onChange(v: s
 export function Settings() {
   const { me, partner, membership, user, refreshMembership, signOut } = useSession()
   const c = useCollection()
+  const food = useFood()
   const toast = useToast()
   const [name, setName] = useState(me?.displayName ?? '')
   const [avatar, setAvatar] = useState(me?.avatar ?? 'cat')
   const [busy, setBusy] = useState(false)
   const [confirmReset, setConfirmReset] = useState(false)
+  const [exporting, setExporting] = useState(false)
 
   useEffect(() => {
     setName(me?.displayName ?? '')
@@ -57,11 +60,33 @@ export function Settings() {
     }
   }
 
-  const exportData = () => {
+  const exportData = async () => {
+    setExporting(true)
+    try {
+      await downloadExport()
+    } catch (e) {
+      toast.error(errorMessage(e))
+    } finally {
+      setExporting(false)
+    }
+  }
+
+  const downloadExport = async () => {
+    // Review photos are embedded as data URLs, so the file holds everything.
+    const photos: Record<string, string> = {}
+    const missing: string[] = []
+    for (const path of food.data.ratings.flatMap((r) => r.photos)) {
+      try {
+        photos[path] = await toDataUrl(await backend.foodPhotoUrl(path))
+      } catch {
+        missing.push(path)
+      }
+    }
+    const placeNames = new Map(food.data.places.map((p) => [p.id, p.name]))
     const titles = new Map(c.data.movies.map((m) => [m.id, m.title]))
     const payload = {
       format: 'our-space-export',
-      version: 1,
+      version: 2,
       exportedAt: new Date().toISOString(),
       household: { id: membership.household.id, name: membership.household.name },
       members: membership.members,
@@ -69,7 +94,14 @@ export function Settings() {
       watchlist: c.data.watchlist.map((w) => ({ ...w, title: titles.get(w.movieId) })),
       watched: c.data.watched.map((w) => ({ ...w, title: titles.get(w.movieId) })),
       ratings: c.data.ratings.map((r) => ({ ...r, title: titles.get(r.movieId) })),
+      food: {
+        places: food.data.places,
+        visits: food.data.visits.map((v) => ({ ...v, place: placeNames.get(v.placeId) })),
+        ratings: food.data.ratings.map((r) => ({ ...r, place: placeNames.get(r.placeId) })),
+        photos,
+      },
     }
+    if (missing.length) toast.error(`${missing.length} photo(s) couldn’t be included. Check your connection and export again.`)
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
     const a = document.createElement('a')
     a.href = URL.createObjectURL(blob)
@@ -152,12 +184,12 @@ export function Settings() {
 
         <section className="card">
           <h2>Your data</h2>
-          <p>Download everything in your movie collection as a JSON file: movies, watchlist, watch history, ratings and reviews.</p>
+          <p>Download everything as one JSON file: movies and series, watch history, food places and visits, and both your ratings, reviews and review photos.</p>
           <p className="muted small">
-            {c.data.movies.length} movies · last synced {c.lastSynced ? formatDate(c.lastSynced, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'never'}
+            {c.data.movies.length} titles · {food.data.places.length} places · last synced {c.lastSynced ? formatDate(c.lastSynced, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'never'}
           </p>
-          <button className="btn" onClick={exportData} disabled={!c.loaded}>
-            <Download size={18} aria-hidden /> Export our data
+          <button className="btn" onClick={() => void exportData()} disabled={!c.loaded || !food.loaded || exporting}>
+            <Download size={18} aria-hidden /> {exporting ? 'Preparing export…' : 'Export our data'}
           </button>
         </section>
 
@@ -192,4 +224,17 @@ export function Settings() {
       />
     </div>
   )
+}
+
+async function toDataUrl(url: string): Promise<string> {
+  if (url.startsWith('data:')) return url
+  const res = await fetch(url)
+  if (!res.ok) throw new Error('Photo download failed')
+  const blob = await res.blob()
+  return await new Promise((resolve, reject) => {
+    const fr = new FileReader()
+    fr.onload = () => resolve(String(fr.result))
+    fr.onerror = () => reject(new Error('Photo download failed'))
+    fr.readAsDataURL(blob)
+  })
 }

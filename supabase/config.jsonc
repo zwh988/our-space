@@ -473,9 +473,12 @@
     "backend": "postgres"
   },
 
-  // Edge functions. `tmdb` requires a signed-in user's JWT.
+  // Edge functions. `tmdb` and `places` require a signed-in user's JWT.
   "functions": {
     "tmdb": {
+      "verify_jwt": true
+    },
+    "places": {
       "verify_jwt": true
     }
   },
