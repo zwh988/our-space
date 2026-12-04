@@ -3,6 +3,7 @@
 _Last updated: 2026-12-04_
 
 ## Latest changes
+- **Art is now replaceable files** (2026-12-04): every code-drawn picture is a PNG in `public/art/`: 7 illustrations, 6 avatars, 6 decorations, logo, app icon and paper texture. The app loads those files, so redrawing one means saving over it. `docs/ASSETS.md` lists every file, its size and where it appears. `npm run art` regenerates missing PNGs from the original drawings (moved to `src/art-source/`). `npm run icons` now builds the PWA icons and `favicon.png` from `public/art/app-icon.png` and `logo.png`; `favicon.svg` is gone. Verified in demo mode: all images load on Home, Watch, Settings and Food.
 - **Food places** (2026-12-04): Explore → Food places is live, with **To try** and **Visited** tabs.
   - "Add a place" searches Google Maps and prefills name, cuisine, area and price, which you can edit. Places can also be added by hand, and marked as already visited when added.
   - The detail shows live Google data: up to 5 photos with credits, address, phone, website, hours, open now, and Google's star rating. It has "Open in Google Maps" and Directions links, visits (repeats allowed, date optional), and both people's S–D tier, review and up to 4 of their own photos.

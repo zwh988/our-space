@@ -32,7 +32,7 @@ export function SignIn() {
         <Tape className="auth-tape" />
         <Sparkle className="auth-deco d1" size={26} />
         <Heart className="auth-deco d2" size={22} />
-        <PixelStar className="auth-deco d3" size={18} color="var(--mint)" />
+        <PixelStar className="auth-deco d3" size={18} />
         <Logo size={48} />
         <p className="auth-lead">A little space for the two of you.</p>
 

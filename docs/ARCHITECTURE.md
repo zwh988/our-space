@@ -70,6 +70,10 @@ Supabase project
 
 No hosts, keys or project ids are hard-coded. With both Supabase variables empty, the app runs in demo mode.
 
+## Art
+
+All artwork is PNG files in `public/art/`, loaded through `artUrl()` (`src/lib/art.ts`, which adds the site base path). Components never draw art inline, so files can be replaced without code changes; `docs/ASSETS.md` is the file list. The original vector drawings live in `src/art-source/` and are only used by `npm run art` (`scripts/export-art.mjs`, rendered with Vite's SSR loader and sharp), which writes missing files and leaves existing ones alone. `public/art/app-icon.png` is excluded from the offline cache; `npm run icons` derives `public/icons/*` and `public/favicon.png` from it and `logo.png`.
+
 ## Layout system (primary devices: Fold7 and iPad)
 
 - Breakpoints by available width (CSS media/container queries), never by device detection:

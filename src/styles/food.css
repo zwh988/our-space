@@ -138,6 +138,7 @@ button.photo-tile {
 }
 .place-hero-empty .illustration {
   height: 150px;
+  width: auto;
 }
 .place-hero-empty .photo-pending {
   height: 100%;

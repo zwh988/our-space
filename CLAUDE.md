@@ -4,6 +4,7 @@ Private shared PWA for two partners (movies first, household hub later).
 
 - Product requirements: `docs/SPEC.md` (Fold7 + iPad are primary devices; keep the backend self-hostable).
 - How it's built, config, export, self-hosting notes: `docs/ARCHITECTURE.md`.
+- Art files, sizes and how to replace them: `docs/ASSETS.md` (all artwork is PNGs in `public/art/`; never draw art inline in components).
 - Current progress and pending decisions: `docs/STATE.md` — update it when finishing a chunk of work.
 
 Rules

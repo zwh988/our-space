@@ -51,7 +51,7 @@ export function Onboarding({ error: loadError }: { error: string | null }) {
   return (
     <div className="auth-page">
       <form className="auth-card paper onboarding" onSubmit={submit}>
-        <Tape className="auth-tape" color="var(--mint-soft)" />
+        <Tape className="auth-tape" variant="mint" />
         <Logo size={40} />
         <h2>Welcome! Let’s set up your space.</h2>
         <p className="muted small">Signed in as {displayLogin(user?.email)}</p>

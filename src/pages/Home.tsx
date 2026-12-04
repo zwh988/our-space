@@ -80,7 +80,7 @@ export function Home() {
         <Tape className="hero-tape" />
         <Sparkle className="hero-deco s1" size={22} />
         <Heart className="hero-deco s2" size={20} />
-        <PixelStar className="hero-deco s3" size={16} color="var(--mint)" />
+        <PixelStar className="hero-deco s3" size={16} />
         <div className="hero-people">
           {me && <PixelAvatar avatar={me.avatar} size={64} title={me.displayName} />}
           {partner ? (

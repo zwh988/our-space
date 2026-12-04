@@ -1,30 +1,31 @@
-/** Small reusable scrapbook decorations. Purely decorative: hidden from assistive tech. */
+/** Small scrapbook decorations: PNGs in public/art/decor/. Purely decorative, hidden from assistive tech. */
+import { artUrl } from '../lib/art'
 
-export function Tape({ color = 'var(--tape)', rotate = -4, className = '' }: { color?: string; rotate?: number; className?: string }) {
-  return <span className={`tape ${className}`} style={{ background: color, transform: `rotate(${rotate}deg)` }} aria-hidden />
-}
+const img = (file: string, size: number, className: string) => (
+  <img className={`decor ${className}`} src={artUrl(`decor/${file}.png`)} width={size} height={size} alt="" aria-hidden draggable={false} />
+)
 
-export function Sparkle({ size = 18, color = 'var(--sun)', className = '' }: { size?: number; color?: string; className?: string }) {
+export function Tape({ variant = 'gold', rotate = -4, className = '' }: { variant?: 'gold' | 'mint'; rotate?: number; className?: string }) {
   return (
-    <svg className={`decor ${className}`} width={size} height={size} viewBox="0 0 24 24" aria-hidden>
-      <path d="M12 1.5 14.3 9.7 22.5 12 14.3 14.3 12 22.5 9.7 14.3 1.5 12 9.7 9.7Z" fill={color} stroke="var(--ink)" strokeWidth="1.6" strokeLinejoin="round" />
-    </svg>
+    <img
+      className={`tape ${className}`}
+      src={artUrl(`decor/${variant === 'mint' ? 'tape-mint' : 'tape'}.png`)}
+      style={{ transform: `rotate(${rotate}deg)` }}
+      alt=""
+      aria-hidden
+      draggable={false}
+    />
   )
 }
 
-export function Heart({ size = 18, color = 'var(--pink)', className = '' }: { size?: number; color?: string; className?: string }) {
-  return (
-    <svg className={`decor ${className}`} width={size} height={size} viewBox="0 0 24 24" aria-hidden>
-      <path d="M12 21s-8.5-5.2-8.5-11.2A4.8 4.8 0 0 1 12 6.6a4.8 4.8 0 0 1 8.5 3.2C20.5 15.8 12 21 12 21Z" fill={color} stroke="var(--ink)" strokeWidth="1.6" strokeLinejoin="round" />
-    </svg>
-  )
+export function Sparkle({ size = 18, variant = 'gold', className = '' }: { size?: number; variant?: 'gold' | 'pink'; className?: string }) {
+  return img(variant === 'pink' ? 'sparkle-pink' : 'sparkle', size, className)
 }
 
-export function PixelStar({ size = 16, color = 'var(--sun)', className = '' }: { size?: number; color?: string; className?: string }) {
-  const px = ['..o..', '.ooo.', 'ooooo', '.ooo.', '.o.o.']
-  return (
-    <svg className={`decor ${className}`} width={size} height={size} viewBox="0 0 5 5" shapeRendering="crispEdges" aria-hidden>
-      {px.flatMap((r, y) => [...r].map((c, x) => (c === 'o' ? <rect key={`${x}${y}`} x={x} y={y} width={1} height={1} fill={color} /> : null)))}
-    </svg>
-  )
+export function Heart({ size = 18, className = '' }: { size?: number; className?: string }) {
+  return img('heart', size, className)
+}
+
+export function PixelStar({ size = 16, className = '' }: { size?: number; className?: string }) {
+  return img('pixel-star', size, `pixel ${className}`)
 }

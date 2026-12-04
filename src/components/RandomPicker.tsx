@@ -77,7 +77,7 @@ export function RandomPicker({ open, onClose, movies, onOpenMovie, scopeNote }: 
                 <div className="picker-poster">
                   <Poster path={current.posterPath} title={current.title} year={current.releaseYear} size="w342" />
                   {!spinning && <Sparkle className="picker-spark a" size={26} />}
-                  {!spinning && <Sparkle className="picker-spark b" size={18} color="var(--pink)" />}
+                  {!spinning && <Sparkle className="picker-spark b" size={18} variant="pink" />}
                 </div>
                 <div className="picker-info">
                   <strong>{spinning ? '…' : current.title}</strong>
