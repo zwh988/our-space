@@ -3,7 +3,7 @@
 _Last updated: 2026-12-07_
 
 ## Latest changes
-- **Expenses** (2026-12-07): Household → Expenses is built. Proposed to the owner and approved with changes: no import (nothing tracked so far) and no link to Renovation (so no Renovation category). **Not live yet:** the owner applies `20261207140000_expenses.sql` with `npx supabase db push --remote`, then it's pushed.
+- **Expenses** (2026-12-07): Household → Expenses is built. Proposed to the owner and approved with changes: no import (nothing tracked so far) and no link to Renovation (so no Renovation category). Live since 2026-12-07: migration applied by the owner with `npx supabase db push --remote`, and the site is deployed (the live bundle includes Expenses; the sign-in page loads with no console errors). Adding expenses and receipt uploads signed in on the hosted project still need checking on a device.
   - Expenses with who paid, a category, notes and one receipt photo; splits: equally (odd cent to the payer), custom (amount or %), for the other person, not shared. One running balance with Settle up (either direction, prefilled with the balance); settle-ups are listed and can be deleted.
   - History grouped by month with totals and each row's effect on you; filters (category, who paid, shared). By category: a month at a time, Everything or Just my part.
   - Home has an Expenses tile and a balance card (lazy, its own provider; shown once there are expenses). The Household page has a live Expenses card; the Expenses placeholder is gone.
