@@ -1,9 +1,9 @@
 # Project state
 
-_Last updated: 2026-12-05_
+_Last updated: 2026-12-07_
 
 ## Latest changes
-- **Calendar** (2026-12-05): Plans → Calendar is built, with **Month** and **Upcoming** views. The design was agreed with the owner before building. **Not live yet:** the migration needs applying, then a push.
+- **Calendar** (2026-12-05): Plans → Calendar is built, with **Month** and **Upcoming** views. The design was agreed with the owner before building. Live since 2026-12-05: migration applied by the owner with `npx supabase db push --remote`, and the site is deployed (the live bundle includes Calendar; the sign-in page loads with no console errors). Adding events signed in on the hosted project still needs checking on a device.
   - An event has a title, one date or a start and end date, all day or a start time (optional end time), a category (Us, Family & friends, Work, Travel, Birthdays, each with a colour), who it's for (both of us, me, partner), an optional place (a Maps search link) and notes. Times are wall-clock with no time zone. Repeats: every N weeks, months or years, with an optional end date; edits apply to all occurrences.
   - Month is a Monday-first grid; the chosen day's agenda sits beside it when the page is at least 760 px wide (a container query), below it otherwise. Days show titled chips from 560 px, coloured dots below that. Upcoming lists the next 60 days. Filters: for whom, category, and "Show tasks' due dates" (on by default; open tasks can be ticked there).
   - Date ideas: "Plan it" opens the event form prefilled and linked to the idea. Once a planned day has passed, the idea asks "Did you do it?" and "We did it" marks it done on that date. An idea planned for later shows "Planned for …" with a link to the calendar.
