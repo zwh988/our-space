@@ -1,5 +1,5 @@
 import { DEMO_MODE } from '../lib/config'
-import type { CalendarData, CalendarEventInput, Collection, DateData, DateIdeaInput, FoodData, FoodPlaceInput, Membership, MovieMeta, PhotoBucket, SessionUser, TaskData, TaskInput, Tier } from '../lib/types'
+import type { CalendarData, CalendarEventInput, ItemInput, ProductInput, RenovationBatch, RenovationData, RoomInput, Collection, DateData, DateIdeaInput, FoodData, FoodPlaceInput, Membership, MovieMeta, PhotoBucket, SessionUser, TaskData, TaskInput, Tier } from '../lib/types'
 import { createDemoBackend } from './demoBackend'
 import { createSupabaseBackend } from './supabaseBackend'
 
@@ -80,6 +80,28 @@ export interface Backend {
   updateEvent(eventId: string, input: CalendarEventInput): Promise<void>
   deleteEvent(eventId: string): Promise<void>
   subscribeCalendar(householdId: string, onChange: () => void): () => void
+
+  loadRenovation(householdId: string): Promise<RenovationData>
+  /** Returns the new room's id (it goes after the existing rooms). */
+  addRoom(householdId: string, input: RoomInput): Promise<string>
+  updateRoom(roomId: string, input: RoomInput): Promise<void>
+  /** Deletes the room with its items, options and notes. */
+  deleteRoom(roomId: string): Promise<void>
+  addItem(householdId: string, input: ItemInput): Promise<string>
+  updateItem(itemId: string, input: ItemInput): Promise<void>
+  deleteItem(itemId: string): Promise<void>
+  /** Picks one of the item's options (null = none). */
+  chooseProduct(itemId: string, productId: string | null): Promise<void>
+  /** Marks the item bought (`paidCents` set) or not bought (null). */
+  setBought(itemId: string, paidCents: number | null, boughtOn: string | null): Promise<void>
+  addProduct(householdId: string, itemId: string, input: ProductInput): Promise<string>
+  updateProduct(productId: string, input: ProductInput): Promise<void>
+  deleteProduct(productId: string): Promise<void>
+  /** Saves one person's notes on an item; both empty removes them. */
+  saveWant(householdId: string, itemId: string, userId: string, mustHave: string | null, niceToHave: string | null): Promise<void>
+  /** Adds a whole batch (an import). If a step fails, the rooms it added are removed again. */
+  importRenovation(householdId: string, batch: RenovationBatch): Promise<void>
+  subscribeRenovation(householdId: string, onChange: () => void): () => void
 
   /** Stores one (already compressed) photo of mine; returns its storage path. */
   uploadPhoto(bucket: PhotoBucket, householdId: string, photo: Blob): Promise<string>

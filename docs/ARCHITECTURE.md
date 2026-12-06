@@ -7,7 +7,7 @@ See `SPEC.md` for product requirements. This file explains how the code meets th
 ```
 Browser (React PWA, GitHub Pages)
   UI (pages/, components/)
-    └─ state/ (Session, Collection, Food, Dates, Tasks, Calendar, Toasts)  ← React state only, no backend imports
+    └─ state/ (Session, Collection, Food, Dates, Tasks, Calendar, Renovation, Toasts)  ← React state only, no backend imports
          └─ data/backend.ts  — Backend interface  ← the only seam to storage
               ├─ data/supabaseBackend.ts           (managed or self-hosted Supabase)
               └─ data/demoBackend.ts               (local demo, this browser only)
@@ -22,7 +22,7 @@ Supabase project
                           checks for a real user session itself (the gateway also lets the publishable key through)
   Edge Function `places`  supabase/functions/places — read-only Google Places (New) proxy holding the key;
                           same user check; fixed field masks; responses marked no-store
-  Storage buckets         `food-photos`, `date-photos` (private) — rating photos, <household_id>/<user_id>/<file>.jpg
+  Storage buckets         `food-photos`, `date-photos`, `renovation-photos` (private) — <household_id>/<user_id>/<file>.jpg
 ```
 
 ## Backend coupling rules
@@ -48,6 +48,8 @@ Supabase project
   - `undo_task_completion(completion)` removes the task's latest tick only, reopening a one-off or restoring a repeat's due date.
   - `src/lib/tasks.ts` has the same `nextDue` for the demo backend; both are tested against `src/lib/nextDueCases.json` (`npm test` and `npm run test:db`).
 - **Calendar** (`calendar_events`): one row per event; repeats are expanded on the client (`occurrencesBetween` in `src/lib/calendar.ts`), never stored as rows. Dates are `date`s and times are wall-clock `time`s with no time zone (shown as stored). `ends_on` is null for a single day; `end_time` needs a `start_time` and may be earlier only when the end date is later (overnight). `repeat_unit` (`week|month|year`), `repeat_every` (1–99) and `repeat_until` (needs a repeat); month and year repeats step from `starts_on`, clamped to the month's end. `category` is one of `us|family|work|travel|birthday`. A trigger checks that `for_user` is a member and `date_idea_id` is in the same household; deleting the idea clears the link. Date helpers shared with Tasks (`localDayOf`, `addDaysISO`, `addMonthsISO`, `daysBetween`) are in `src/lib/days.ts`.
+- **Renovation** (`renovation_rooms`, `renovation_items`, `renovation_products`, `renovation_wants`): amounts are whole cents in `bigint` columns (never floats; the client keeps them as numbers). Room names are unique per household, case-insensitive, so an import can match rooms by name. An item is bought when `paid_cents` is set (`bought_on` needs it). `chosen_product_id` must be one of the item's own options (trigger); deleting that option clears it. A trigger keeps every link inside one household and requires an option's `photo` path to be in the household's folder of the private `renovation-photos` bucket. Wants (`unique (item_id, user_id)`) may be written by either member for either member, because an import fills in both people's columns; the app only lets you edit your own. Deleting a room cascades to its items, options and wants; the client deletes the options' photos afterwards.
+  - Totals, money parsing/formatting and statuses: `src/lib/renovation.ts`. The import (CSV parsing, column guessing, link resolution) is pure code in `src/lib/renovationImport.ts`, tested in `renovation.test.ts`. Airtable exports links as names, so an option is matched to an item through the Items table's own list of products first, and by the option's item name only when that's unambiguous. `importRenovation` inserts rooms, items, options and wants with ids made on the client, and deletes what it added if a step fails. Photos are fetched from the export's attachment URLs (Airtable allows cross-origin reads), shrunk like rating photos, and uploaded before the rows are added.
 - **Rating photos** live in private buckets: `food-photos` for food ratings and `date-photos` for date ratings, with the same rules. The description below uses food; dates are identical.
 - **Review photos** live in the private `food-photos` bucket. `food_ratings.photos` holds up to 4 relative paths; a trigger requires each path to be in `<household_id>/<author's user_id>/`. Storage policies: members of the household (first folder) can read; you can upload only into your own folder; any member can delete household photos (deleting a shared place removes both people's reviews). The client shrinks photos to at most 1600 px JPEG before upload (EXIF, including GPS, is dropped) and shows them through short-lived signed URLs. The migration's Storage section is skipped when there's no `storage` schema.
 - **Movies and series share one set of tables.** `movies` holds any watchable title; `media_type` (`movie` | `tv`) says which, and the series-only columns (`season_count`, `episode_count`, `last_air_year`, `show_status`) are null for movies. Uniqueness is `(household_id, media_type, tmdb_id)` because TMDB movie and TV ids are separate number spaces. `watchlist_entries`, `watched_records` (for a series: when you finished it) and `movie_ratings` apply to both unchanged. The table keeps the name `movies` to avoid churning every query; the client calls the kind `MediaKind` (`src/lib/media.ts` holds the wording that differs).
@@ -62,7 +64,7 @@ Supabase project
 
 ## Build, lint and tests
 
-- **Code splitting:** `App.tsx` loads Watch, Food, Dates, Tasks, Calendar and Settings with `React.lazy`; Home, the shell and sign-in are in the first bundle. Home's "To do" and "Coming up" cards (`components/ToDoCard.tsx`, `ComingUpCard.tsx`) are lazy too. The module providers (Collection, Food, Dates, Tasks, Calendar) are in the first bundle because Home and the section pages show their counts; keep them small and keep labels and helpers in the lazy chunks.
+- **Code splitting:** `App.tsx` loads Watch, Food, Dates, Tasks, Calendar and Settings with `React.lazy`; Home, the shell and sign-in are in the first bundle. Home's "To do" and "Coming up" cards (`components/ToDoCard.tsx`, `ComingUpCard.tsx`) are lazy too. The module providers (Collection, Food, Dates, Tasks, Calendar) are in the first bundle because Home and the section pages show their counts; keep them small and keep labels and helpers in the lazy chunks. The Renovation provider is not: a lazy layout route (`RenovationScope` in `pages/Renovation.tsx`) wraps `/household` and `/household/renovation`, so its state, the page, the forms and the importer (its own chunk) load only there; the Household page's Renovation card is a lazy component inside that scope. Prefer this pattern for new modules whose counts appear only on their own section page. Only the module's backend methods add to the first load (they're part of the backend object).
 - **Demo mode is a build-time constant** (`__DEMO_MODE__`, set in `vite.config.ts` from the Supabase variables; `DEMO_MODE` in `lib/config.ts` re-exports it). Demo-only code is reached only through `if (DEMO_MODE …)` branches, and the sample data modules are built inside `/* @__PURE__ */` calls, so a real build drops them. Keep both patterns when adding demo code.
 - **Lint:** `tools/lint/` is a separate npm package (ESLint, typescript-eslint, `eslint-plugin-react-hooks`, TypeScript 6.0 for parsing only), because typescript-eslint doesn't support TypeScript 7, which the app builds with. `npm run lint:install` once, then `npm run lint`. Disable comments must give a reason (`-- why`); unused ones are errors.
 - **Tests:** `npm test` runs Vitest in jsdom with `--mode demo`, so component tests use the demo backend. Unit tests sit next to the code (`src/lib/*.test.ts`); flows and setup are in `src/test/`.
@@ -110,7 +112,7 @@ Free projects pause after about a week of inactivity. `.github/workflows/keepali
   `pg_dump --no-owner --no-privileges --schema=public "$DATABASE_URL" > backup.sql`.
   `supabase db dump --data-only` also works. Auth users are in the `auth` schema; dump it separately if accounts should move too (password hashes move with it).
 - **Uploaded files:** rating photos in the `food-photos` and `date-photos` buckets, referenced by relative paths. Copy the bucket with the Storage API or S3-compatible tools (Storage → S3 settings in the dashboard).
-- **In-app:** Settings → "Export our data" downloads one JSON file (format version 5) with movies, series, food places and visits, date ideas and completions, tasks and their completions, calendar events (with the linked date idea's title), both people's ratings and reviews, and every rating photo embedded as a data URL.
+- **In-app:** Settings → "Export our data" downloads one JSON file (format version 6) with movies, series, food places and visits, date ideas and completions, tasks and their completions, calendar events (with the linked date idea's title), the renovation (rooms, items, options and wants, amounts in cents, option photos embedded; loaded at export time since its provider isn't mounted elsewhere), both people's ratings and reviews, and every rating photo embedded as a data URL.
 
 ## Google Places costs
 
@@ -124,7 +126,7 @@ Billed per request by Google (a billing account is required). With fixed field m
 2. Apply `supabase/migrations/*` in order to the new database.
 3. Copy data: `pg_dump` the `public` schema (and `auth` for existing accounts) from managed, restore into self-hosted. Keep the JWT secret consistent, or have both people sign in again.
 4. Deploy the `tmdb` and `places` edge functions and set `TMDB_READ_TOKEN` and `GOOGLE_MAPS_API_KEY` on the new instance.
-5. Copy the `food-photos` and `date-photos` Storage buckets.
+5. Copy the `food-photos`, `date-photos` and `renovation-photos` Storage buckets.
 6. Change `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` in CI and redeploy the frontend. No code changes expected.
    Disable or delete `.github/workflows/keepalive.yml`, which is no longer needed (the `keepalive()` function is harmless to keep).
 7. Consider: remote access (reverse proxy / tunnel), TLS renewal, backups of the home server, uptime (the PWA's offline read cache softens short outages), email delivery for auth if magic links/password resets are added.

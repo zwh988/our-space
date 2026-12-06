@@ -17,3 +17,6 @@ supabase/.branches
 # Private notes and passwords: never commit
 not for clanker eyes/
 *password*.txt
+
+# Real household data exported from Airtable: never commit
+airtable exports/

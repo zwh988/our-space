@@ -1,0 +1,306 @@
+/* Household → Renovation */
+
+.spacer-right {
+  margin-right: auto;
+}
+.reno-over {
+  color: var(--danger);
+  font-weight: 700;
+}
+.reno-under {
+  color: var(--ink-2);
+}
+
+/* Whole-home summary and room bars */
+.reno-summary {
+  border: 2px solid var(--ink);
+  border-radius: var(--r-md);
+  background: #fff;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+}
+.reno-summary p {
+  margin: 8px 0 0;
+}
+.reno-figures {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0 0 10px;
+}
+.reno-figures dt {
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--ink-2);
+}
+.reno-figures dd {
+  margin: 0;
+  font-family: var(--font-display, inherit);
+  font-size: 1.25rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.reno-bar {
+  position: relative;
+  height: 12px;
+  border-radius: 999px;
+  background: var(--paper-2);
+  border: 1.5px solid var(--ink);
+  overflow: hidden;
+}
+.reno-bar-wrap.compact .reno-bar {
+  height: 8px;
+  border-width: 1px;
+  margin: 0 0 8px;
+}
+.reno-bar span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  max-width: 100%;
+}
+.reno-bar-planned {
+  background: color-mix(in srgb, var(--sun) 60%, #fff);
+}
+.reno-bar-planned.over {
+  background: color-mix(in srgb, var(--danger) 35%, #fff);
+}
+.reno-bar-spent {
+  background: var(--mint);
+}
+.reno-bar .reno-bar-budget {
+  left: auto;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--ink);
+}
+
+/* Rooms and items */
+.reno-room {
+  margin-bottom: 20px;
+}
+.reno-room-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+.reno-room-title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+}
+.reno-room-title h2 {
+  font-size: 1.15rem;
+  margin: 0;
+}
+.reno-item .task-open {
+  padding-left: 12px;
+}
+.reno-chip {
+  display: inline-block;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--ink);
+}
+.reno-status-open {
+  background: var(--paper-2);
+}
+.reno-status-chosen {
+  background: var(--sun-soft);
+}
+.reno-status-bought {
+  background: var(--mint-soft);
+}
+.reno-chosen-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+.reno-amount {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 8px 12px 8px 4px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.reno-amount small {
+  font-weight: 600;
+  font-size: 0.75rem;
+  color: var(--ink-2);
+}
+.reno-import-link {
+  margin-top: 8px;
+}
+
+/* Item detail */
+.reno-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 18px 0 8px;
+}
+.reno-section-head h3,
+.reno-wants h3 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+.reno-option-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.reno-option {
+  display: flex;
+  gap: 10px;
+  border: 2px solid var(--line-strong);
+  border-radius: var(--r-md);
+  background: #fff;
+  padding: 10px;
+  min-width: 0;
+}
+.reno-option.is-chosen {
+  border-color: var(--ink);
+  box-shadow: 3px 3px 0 var(--ink);
+}
+.reno-option-photo {
+  flex: none;
+  width: 72px;
+  height: 72px;
+}
+.reno-option-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.reno-option-body strong {
+  overflow-wrap: anywhere;
+}
+.reno-price {
+  color: var(--ink);
+  font-weight: 800;
+}
+.reno-option-notes {
+  margin: 0;
+  white-space: pre-line;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+.reno-option-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+}
+.reno-wants {
+  margin-top: 20px;
+  display: grid;
+  gap: 8px;
+}
+.reno-want {
+  border: 1.5px solid var(--line-strong);
+  border-radius: var(--r-md);
+  padding: 10px 12px;
+  background: #fff;
+}
+.reno-want-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.reno-want-head strong {
+  flex: 1;
+  min-width: 0;
+}
+.reno-want-list {
+  margin: 0;
+}
+.reno-want-list dt {
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--ink-2);
+}
+.reno-want-list dd {
+  margin: 0 0 6px;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+/* Option form photo */
+.option-photo-edit {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.option-photo {
+  width: 88px;
+  height: 88px;
+  object-fit: cover;
+  border-radius: 10px;
+  border: 1.5px solid var(--line-strong);
+  flex: none;
+}
+.option-photo-empty {
+  background: var(--paper-2);
+}
+.option-photo-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* Import */
+.reno-import h3 {
+  font-size: 1rem;
+  margin: 12px 0 6px;
+}
+.reno-import h4 {
+  font-size: 0.95rem;
+  margin: 10px 0 4px;
+}
+.reno-import-file > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.reno-import-columns {
+  margin-top: 10px;
+}
+.reno-import-columns summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+.reno-import-columns fieldset {
+  border: 1.5px solid var(--line-strong);
+  border-radius: var(--r-sm);
+  margin: 8px 0;
+  display: grid;
+  gap: 6px;
+}
+.reno-import-preview ul {
+  margin: 4px 0;
+  padding-left: 20px;
+}
+.reno-import-warnings li {
+  color: var(--danger);
+}
+.reno-import-done {
+  font-weight: 700;
+}

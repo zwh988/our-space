@@ -85,13 +85,16 @@ export function Settings() {
     }
     const foodPhotos = await embed('food-photos', food.data.ratings.flatMap((r) => r.photos))
     const datePhotos = await embed('date-photos', dates.data.ratings.flatMap((r) => r.photos))
+    // The renovation isn't loaded outside the Household pages, so fetch it now.
+    const reno = await backend.loadRenovation(membership.household.id)
+    const renoPhotos = await embed('renovation-photos', reno.products.flatMap((p) => (p.photo ? [p.photo] : [])))
     const ideaTitles = new Map(dates.data.ideas.map((i) => [i.id, i.title]))
     const placeNames = new Map(food.data.places.map((p) => [p.id, p.name]))
     const taskTitles = new Map(tasks.data.tasks.map((t) => [t.id, t.title]))
     const titles = new Map(c.data.movies.map((m) => [m.id, m.title]))
     const payload = {
       format: 'our-space-export',
-      version: 5, // 4: adds tasks; 5: adds the calendar
+      version: 6, // 4: adds tasks; 5: adds the calendar; 6: adds the renovation
       exportedAt: new Date().toISOString(),
       household: { id: membership.household.id, name: membership.household.name },
       members: membership.members,
@@ -118,6 +121,8 @@ export function Settings() {
       calendar: {
         events: cal.data.events.map((e) => ({ ...e, dateIdea: e.dateIdeaId ? ideaTitles.get(e.dateIdeaId) : undefined })),
       },
+      // Amounts are whole cents.
+      renovation: { ...reno, photos: renoPhotos },
     }
     if (missing.length) toast.error(`${missing.length} photo(s) couldn’t be included. Check your connection and export again.`)
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
@@ -202,7 +207,7 @@ export function Settings() {
 
         <section className="card">
           <h2>Your data</h2>
-          <p>Download everything as one JSON file: movies and series, watch history, food places and visits, date ideas and the dates you did, tasks, calendar events, and both your ratings, reviews and photos.</p>
+          <p>Download everything as one JSON file: movies and series, watch history, food places and visits, date ideas and the dates you did, tasks, calendar events, the renovation plan, and both your ratings, reviews and photos.</p>
           <p className="muted small">
             {c.data.movies.length} titles · {food.data.places.length} places · last synced {c.lastSynced ? formatDate(c.lastSynced, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'never'}
           </p>

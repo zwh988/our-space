@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { SUPABASE_ANON_KEY } from '../lib/config'
 import { getSupabase } from '../lib/supabase'
 import { loginToEmail } from '../lib/login'
-import type { CalendarEvent, CalendarEventInput, Collection, DateCompletion, DateData, DateIdea, DateIdeaInput, DateRating, FoodData, FoodPlace, FoodPlaceInput, FoodRating, FoodVisit, Membership, Movie, MovieMeta, Rating, SessionUser, Task, TaskCompletion, TaskData, TaskInput, WatchedRecord, WatchlistEntry } from '../lib/types'
+import type { CalendarEvent, CalendarEventInput, ProductInput, RenovationData, Collection, DateCompletion, DateData, DateIdea, DateIdeaInput, DateRating, FoodData, FoodPlace, FoodPlaceInput, FoodRating, FoodVisit, Membership, Movie, MovieMeta, Rating, SessionUser, Task, TaskCompletion, TaskData, TaskInput, WatchedRecord, WatchlistEntry } from '../lib/types'
 import type { Backend } from './backend'
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- database rows are mapped by hand into the typed domain objects below */
@@ -88,6 +88,18 @@ function taskToRow(t: TaskInput) {
     repeat_every: t.repeatEvery,
   }
 }
+
+const productToRow = (p: ProductInput) => ({
+  name: p.name,
+  price_cents: p.priceCents,
+  link: p.link,
+  dimensions: p.dimensions,
+  notes: p.notes,
+  photo: p.photo,
+})
+
+/** bigint columns come back as numbers (or strings, depending on size); keep them numbers. */
+const cents = (v: unknown) => (v === null || v === undefined ? null : Number(v))
 
 function eventToRow(e: CalendarEventInput) {
   return {
@@ -594,6 +606,154 @@ export function createSupabaseBackend(): Backend {
         .channel(`calendar-${householdId}`)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'calendar_events', filter: `household_id=eq.${householdId}` }, () => onChange())
         .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'calendar_events' }, () => onChange())
+      channel.subscribe()
+      return () => {
+        void sb().removeChannel(channel)
+      }
+    },
+
+    async loadRenovation(householdId): Promise<RenovationData> {
+      const q = (table: string) => sb().from(table).select('*').eq('household_id', householdId)
+      const [rooms, items, products, wants] = await Promise.all([q('renovation_rooms'), q('renovation_items'), q('renovation_products'), q('renovation_wants')])
+      return {
+        rooms: (check(rooms) as any[]).map((r) => ({ id: r.id, name: r.name, budgetCents: cents(r.budget_cents), position: r.position, addedBy: r.added_by, createdAt: r.created_at })),
+        items: (check(items) as any[]).map((r) => ({
+          id: r.id,
+          roomId: r.room_id,
+          name: r.name,
+          budgetCents: cents(r.budget_cents),
+          notes: r.notes,
+          chosenProductId: r.chosen_product_id,
+          paidCents: cents(r.paid_cents),
+          boughtOn: r.bought_on,
+          addedBy: r.added_by,
+          createdAt: r.created_at,
+        })),
+        products: (check(products) as any[]).map((r) => ({
+          id: r.id,
+          itemId: r.item_id,
+          name: r.name,
+          priceCents: cents(r.price_cents),
+          link: r.link,
+          dimensions: r.dimensions,
+          notes: r.notes,
+          photo: r.photo,
+          addedBy: r.added_by,
+          createdAt: r.created_at,
+        })),
+        wants: (check(wants) as any[]).map((r) => ({ id: r.id, itemId: r.item_id, userId: r.user_id, mustHave: r.must_have, niceToHave: r.nice_to_have })),
+      }
+    },
+
+    async addRoom(householdId, input) {
+      const me = await uid()
+      const last = check(await sb().from('renovation_rooms').select('position').eq('household_id', householdId).order('position', { ascending: false }).limit(1)) as any[]
+      const data = check(
+        await sb()
+          .from('renovation_rooms')
+          .insert({ household_id: householdId, name: input.name, budget_cents: input.budgetCents, position: (last[0]?.position ?? -1) + 1, added_by: me })
+          .select('id')
+          .single(),
+      ) as { id: string }
+      return data.id
+    },
+
+    async updateRoom(roomId, input) {
+      check(await sb().from('renovation_rooms').update({ name: input.name, budget_cents: input.budgetCents }).eq('id', roomId))
+    },
+
+    async deleteRoom(roomId) {
+      check(await sb().from('renovation_rooms').delete().eq('id', roomId))
+    },
+
+    async addItem(householdId, input) {
+      const me = await uid()
+      const data = check(
+        await sb()
+          .from('renovation_items')
+          .insert({ household_id: householdId, room_id: input.roomId, name: input.name, budget_cents: input.budgetCents, notes: input.notes, added_by: me })
+          .select('id')
+          .single(),
+      ) as { id: string }
+      return data.id
+    },
+
+    async updateItem(itemId, input) {
+      check(await sb().from('renovation_items').update({ room_id: input.roomId, name: input.name, budget_cents: input.budgetCents, notes: input.notes }).eq('id', itemId))
+    },
+
+    async deleteItem(itemId) {
+      check(await sb().from('renovation_items').delete().eq('id', itemId))
+    },
+
+    async chooseProduct(itemId, productId) {
+      check(await sb().from('renovation_items').update({ chosen_product_id: productId }).eq('id', itemId))
+    },
+
+    async setBought(itemId, paidCents, boughtOn) {
+      check(await sb().from('renovation_items').update({ paid_cents: paidCents, bought_on: paidCents === null ? null : boughtOn }).eq('id', itemId))
+    },
+
+    async addProduct(householdId, itemId, input) {
+      const me = await uid()
+      const data = check(await sb().from('renovation_products').insert({ ...productToRow(input), household_id: householdId, item_id: itemId, added_by: me }).select('id').single()) as { id: string }
+      return data.id
+    },
+
+    async updateProduct(productId, input) {
+      check(await sb().from('renovation_products').update(productToRow(input)).eq('id', productId))
+    },
+
+    async deleteProduct(productId) {
+      check(await sb().from('renovation_products').delete().eq('id', productId))
+    },
+
+    async saveWant(householdId, itemId, userId, mustHave, niceToHave) {
+      if (!mustHave && !niceToHave) {
+        check(await sb().from('renovation_wants').delete().eq('item_id', itemId).eq('user_id', userId))
+        return
+      }
+      check(
+        await sb()
+          .from('renovation_wants')
+          .upsert({ household_id: householdId, item_id: itemId, user_id: userId, must_have: mustHave, nice_to_have: niceToHave }, { onConflict: 'item_id,user_id' }),
+      )
+    },
+
+    async importRenovation(householdId, batch) {
+      const me = await uid()
+      const hh = { household_id: householdId }
+      try {
+        if (batch.rooms.length)
+          check(await sb().from('renovation_rooms').insert(batch.rooms.map((r) => ({ ...hh, id: r.id, name: r.name, budget_cents: r.budgetCents, position: r.position, added_by: me }))))
+        if (batch.items.length)
+          check(
+            await sb()
+              .from('renovation_items')
+              .insert(batch.items.map((i) => ({ ...hh, id: i.id, room_id: i.roomId, name: i.name, budget_cents: i.budgetCents, notes: i.notes, added_by: me }))),
+          )
+        if (batch.products.length)
+          check(await sb().from('renovation_products').insert(batch.products.map((p) => ({ ...hh, ...productToRow(p), id: p.id, item_id: p.itemId, added_by: me }))))
+        if (batch.wants.length)
+          check(
+            await sb()
+              .from('renovation_wants')
+              .insert(batch.wants.map((w) => ({ ...hh, item_id: w.itemId, user_id: w.userId, must_have: w.mustHave, nice_to_have: w.niceToHave }))),
+          )
+      } catch (e) {
+        // Remove what this import added. New rooms take their items with them; items added to existing rooms go one by one.
+        await sb().from('renovation_items').delete().in('id', batch.items.map((i) => i.id))
+        await sb().from('renovation_rooms').delete().in('id', batch.rooms.map((r) => r.id))
+        throw e
+      }
+    },
+
+    subscribeRenovation(householdId, onChange) {
+      const channel = sb().channel(`renovation-${householdId}`)
+      for (const table of ['renovation_rooms', 'renovation_items', 'renovation_products', 'renovation_wants']) {
+        channel.on('postgres_changes', { event: '*', schema: 'public', table, filter: `household_id=eq.${householdId}` }, () => onChange())
+        channel.on('postgres_changes', { event: 'DELETE', schema: 'public', table }, () => onChange())
+      }
       channel.subscribe()
       return () => {
         void sb().removeChannel(channel)

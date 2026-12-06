@@ -131,7 +131,7 @@ export interface FoodData {
 }
 
 /** Private Storage buckets for people's own photos. */
-export type PhotoBucket = 'food-photos' | 'date-photos'
+export type PhotoBucket = 'food-photos' | 'date-photos' | 'renovation-photos'
 
 /* ---------------------------------------------------------------------------
  * Date ideas
@@ -259,4 +259,80 @@ export interface CalendarEvent extends CalendarEventInput {
 
 export interface CalendarData {
   events: CalendarEvent[]
+}
+
+/* ---------------------------------------------------------------------------
+ * Renovation
+ * ------------------------------------------------------------------------- */
+
+/** Amounts are whole cents. */
+export interface RoomInput {
+  name: string
+  budgetCents: number | null
+}
+
+export interface RenovationRoom extends RoomInput {
+  id: string
+  position: number
+  addedBy: string | null
+  createdAt: string
+}
+
+export interface ItemInput {
+  roomId: string
+  name: string
+  budgetCents: number | null
+  notes: string | null
+}
+
+export interface RenovationItem extends ItemInput {
+  id: string
+  chosenProductId: string | null
+  /** Set once it's bought. */
+  paidCents: number | null
+  boughtOn: string | null
+  addedBy: string | null
+  createdAt: string
+}
+
+/** An option shortlisted for an item (a product). */
+export interface ProductInput {
+  name: string
+  priceCents: number | null
+  link: string | null
+  dimensions: string | null
+  notes: string | null
+  /** Storage path of its photo. */
+  photo: string | null
+}
+
+export interface RenovationProduct extends ProductInput {
+  id: string
+  itemId: string
+  addedBy: string | null
+  createdAt: string
+}
+
+/** One person's notes on an item: what they need and what they'd like. */
+export interface RenovationWant {
+  id: string
+  itemId: string
+  userId: string
+  mustHave: string | null
+  niceToHave: string | null
+}
+
+export interface RenovationData {
+  rooms: RenovationRoom[]
+  items: RenovationItem[]
+  products: RenovationProduct[]
+  wants: RenovationWant[]
+}
+
+/** A whole batch to add at once (an import). Ids are made by the caller so rows can refer to each other. */
+export interface RenovationBatch {
+  rooms: { id: string; name: string; budgetCents: number | null; position: number }[]
+  items: { id: string; roomId: string; name: string; budgetCents: number | null; notes: string | null }[]
+  products: ({ id: string; itemId: string } & ProductInput)[]
+  wants: { itemId: string; userId: string; mustHave: string | null; niceToHave: string | null }[]
 }

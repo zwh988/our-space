@@ -1,6 +1,6 @@
 import { lazy, Suspense, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowRight, Bookmark, CalendarDays, CheckSquare, Dices, Eye, Film, Heart as HeartIcon, Search, Star, Tv, UtensilsCrossed } from 'lucide-react'
+import { ArrowRight, Bookmark, CalendarDays, CheckSquare, Dices, Eye, Film, Hammer, Heart as HeartIcon, Search, Star, Tv, UtensilsCrossed } from 'lucide-react'
 import type { Movie } from '../lib/types'
 import { useCollection } from '../state/Collection'
 import { useFood } from '../state/Food'
@@ -280,6 +280,15 @@ export function Home() {
               </span>
               <span>
                 <strong>Tasks</strong>
+                <small>Ready</small>
+              </span>
+            </Link>
+            <Link to="/household/renovation" className="module-tile live">
+              <span className="module-icon" style={{ background: 'var(--sun-soft)' }}>
+                <Hammer size={20} aria-hidden />
+              </span>
+              <span>
+                <strong>Renovation</strong>
                 <small>Ready</small>
               </span>
             </Link>

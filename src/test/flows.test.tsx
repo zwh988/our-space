@@ -168,4 +168,78 @@ describe('demo flows', () => {
     const card = within((await screen.findByRole('heading', { name: 'Coming up' }, SLOW)).closest('section')!)
     expect(card.getByRole('link', { name: /dinner at mia & tom/i })).toBeInTheDocument()
   })
+
+  it('shows the renovation on the Household page', async () => {
+    await openAs('#/household')
+    const card = await screen.findByRole('link', { name: /renovation/i }, SLOW)
+    await waitFor(() => expect(card).toHaveTextContent('10 items · 2 bought · $2,065 of $12,200 spent'), SLOW)
+  })
+
+  it('compares a room’s options, chooses one and marks it bought', async () => {
+    const user = await openAs('#/household/renovation')
+    const living = within(await screen.findByRole('region', { name: 'Living room' }, SLOW))
+    await user.click(living.getByRole('button', { name: /^sofa/i }))
+    const detail = within(await screen.findByRole('complementary', { name: 'Item details' }, SLOW))
+    // The options show their price against the item's $1,000 budget.
+    expect(await detail.findByText('$199 over budget', {}, SLOW)).toBeInTheDocument()
+    expect(detail.getByText('$50 under budget')).toBeInTheDocument()
+    expect(detail.getByText('Washable covers')).toBeInTheDocument()
+
+    const low = within(detail.getByText('Low modular sofa').closest('li')!)
+    await user.click(low.getByRole('button', { name: 'Choose this' }))
+    expect(await low.findByRole('button', { name: 'Chosen' }, SLOW)).toBeInTheDocument()
+
+    await user.click(detail.getByRole('button', { name: 'We bought it' }))
+    const bought = await dialog(/^bought “sofa”$/i)
+    expect(bought.getByLabelText('Amount paid')).toHaveValue('950')
+    await user.clear(bought.getByLabelText('Amount paid'))
+    await user.type(bought.getByLabelText('Amount paid'), '899.50')
+    await user.click(bought.getByRole('button', { name: 'Save' }))
+    expect(await detail.findByText(/Bought · \$899\.50/, {}, SLOW)).toBeInTheDocument()
+    expect(within(living.getByRole('button', { name: /^sofa/i }).closest('li')!).getByText('Paid $899.50')).toBeInTheDocument()
+  })
+
+  it('adds an option with a price and a link', async () => {
+    const user = await openAs('#/household/renovation')
+    const kitchen = within(await screen.findByRole('region', { name: 'Kitchen' }, SLOW))
+    await user.click(kitchen.getByRole('button', { name: /^stove/i }))
+    const detail = within(await screen.findByRole('complementary', { name: 'Item details' }, SLOW))
+    await user.click(await detail.findByRole('button', { name: 'Add an option' }, SLOW))
+    const add = await dialog(/^add an option$/i)
+    await user.type(add.getByLabelText('Option'), 'Induction 4-zone')
+    await user.type(add.getByLabelText('Price (optional)'), '1,050')
+    await user.type(add.getByLabelText('Web link (optional)'), 'shop.example/stove')
+    expect(add.getByRole('button', { name: 'Add option' })).toBeDisabled()
+    await user.clear(add.getByLabelText('Web link (optional)'))
+    await user.type(add.getByLabelText('Web link (optional)'), 'https://shop.example/stove')
+    await user.click(add.getByRole('button', { name: 'Add option' }))
+    expect(await detail.findByText('Induction 4-zone', {}, SLOW)).toBeInTheDocument()
+    expect(detail.getByText('$250 over budget')).toBeInTheDocument()
+    expect(detail.getByRole('link', { name: 'Open link' })).toHaveAttribute('href', 'https://shop.example/stove')
+  })
+
+  it('imports rooms, items and options from Airtable CSVs', async () => {
+    const user = await openAs('#/household/renovation')
+    await user.click(await screen.findByRole('button', { name: 'Import from Airtable' }, SLOW))
+    const d = await dialog(/^import from airtable$/i)
+    const csv = (name: string, text: string) => new File([text], name, { type: 'text/csv' })
+    await user.upload(d.getByLabelText('CSV files'), [
+      csv('Rooms-Grid view.csv', 'Room,Products,Room Budget\nGarden,"Bench,Lights",900.00\n'),
+      csv('Items-Grid view.csv', 'Item,Room,Products,Non-negotiable [Sam],Wishlist [Alex],Budget\nBench,Garden,Teak bench,Weatherproof,,300\nLights,Garden,,,Solar,120\n'),
+      csv('Products-Grid view.csv', 'Product,Item,Price,URL\nTeak bench,Bench,349,https://shop.example/bench\n'),
+    ])
+    expect(await d.findByText('1 new room', {}, SLOW)).toBeInTheDocument()
+    expect(d.getByText('2 items')).toBeInTheDocument()
+    expect(d.getByText('2 sets of must-haves and nice-to-haves')).toBeInTheDocument()
+    await user.click(d.getByRole('button', { name: 'Import' }))
+    expect(await d.findByText(/Imported 1 room, 2 items and 1 options/, {}, SLOW)).toBeInTheDocument()
+    await user.click(d.getByRole('button', { name: 'Done' }))
+
+    const garden = within(await screen.findByRole('region', { name: 'Garden' }, SLOW))
+    await user.click(garden.getByRole('button', { name: /^bench/i }))
+    const detail = within(await screen.findByRole('complementary', { name: 'Item details' }, SLOW))
+    expect(await detail.findByText('Teak bench', {}, SLOW)).toBeInTheDocument()
+    expect(detail.getByText('$49 over budget')).toBeInTheDocument()
+    expect(detail.getByText('Weatherproof')).toBeInTheDocument()
+  })
 })

@@ -14,6 +14,7 @@ Revision history
 - v1.4 (2026-12-04) — Date ideas module (idea jar, done dates with ratings and photos, optional link to a food place).
 - v1.5 (2026-12-05) — Tasks module under Plans (shared to-dos and household reminders, optional due date, for either of us or one person, repeats).
 - v1.6 (2026-12-05) — Calendar module under Plans (shared events with categories, repeats and multi-day spans; tasks' due dates and planned date ideas shown on it). Google/Apple calendar integration deferred to a later improvement.
+- v1.7 (2026-12-07) — Renovation module under Household (rooms with budgets, items, shortlisted options with prices, links and photos, each person's must-haves and nice-to-haves, budget vs. expected vs. spent), with a one-time import from Airtable CSVs.
 
 ---
 
@@ -95,6 +96,17 @@ Works like Movies, with no episode tracking (decided 2026-12-04: only whether yo
 - **Home:** a "Coming up" card with the next 7 days' events.
 - **Not included (decided 2026-12-05):** reminders and notifications (§11), time zones, per-occurrence edits, invitations, private events. **Google/Apple calendar integration is a later improvement:** first a read-only subscription (ICS) feed that Google and Apple calendars can subscribe to; possibly importing an external calendar from a pasted secret ICS link after that; no OAuth or two-way sync.
 
+### Renovation (added 2026-12-07)
+
+- **Rooms** each have a name and an optional budget. **Items** belong to a room (e.g. Kitchen → Fridge), with an optional budget and notes; item names may repeat across rooms (a ceiling fan in several rooms).
+- **Options** are the products shortlisted for an item: name, price, web link, dimensions, notes and one photo. Each shows how its price compares with the item's budget ("$699 over budget").
+- **Choosing and buying:** one option can be marked *chosen*; an item is *bought* once the amount actually paid is recorded (prefilled with the chosen option's price; date optional). Statuses: To decide, Chosen, Bought.
+- **What each of you wants:** per item, each person's must-haves and nice-to-haves. You edit only your own.
+- **Totals** per room and for the whole home: budget, expected (what was paid, else the chosen option's price, else the item's budget) and spent. Over-budget amounts are shown in red; items with no amount at all are counted separately. Amounts are shown with a plain "$" and stored in whole cents.
+- **List:** rooms in order, each with its items; filters by room, status and "over budget only".
+- **Import from Airtable:** pick the Rooms, Items and Products CSVs ("Download CSV" in Airtable). The app guesses which file is which and which column is which (both can be changed), maps "[Name]" columns to the two of you, previews what will be added with warnings, then adds everything and copies each option's photo. Importing only adds; rooms with the same name are reused. Formula and lookup columns are ignored (the app calculates them).
+- **Not included (decided 2026-12-07):** who paid / splitting (that's Expenses), payment schedules or deposits, a currency setting, live sync with Airtable, reordering rooms.
+
 ### Future modules: placeholders only
 
 Visible in navigation / module overview with a consistent "planned" treatment and a short description; no half-built database tables.
@@ -102,7 +114,7 @@ Visible in navigation / module overview with a consistent "planned" treatment an
 | Module | Intended functionality |
 |---|---|
 | Expenses | Spending, payer, splitting, balances |
-| Budgets | Monthly and renovation budgets |
+| Budgets | Monthly budgets, spending by category |
 | Memories | Photos, milestones, shared experiences |
 
 ## 3. Users, accounts and permissions
@@ -120,7 +132,7 @@ Conventional app navigation (no virtual-house navigation):
 2. **Watch** — a Movies / Series switch, then Discover · Watchlist · Watched (Finished for series).
 3. **Explore** — Food places and Date ideas (live); future memories.
 4. **Plans** — Tasks and Calendar (live).
-5. **Household** — future expenses, budgets, household management.
+5. **Household** — Renovation (live); future expenses, budgets, household management.
 
 The home screen must be useful before future modules exist.
 
@@ -172,18 +184,20 @@ Tasks: Tasks (title, notes, optional due date, who it's for or null for either o
 
 Calendar: Calendar events (one row per event, repeats expanded when shown; dates and wall-clock times, category, who it's for, optional repeat and end date, optional link to a date idea).
 
+Renovation: Rooms (name, budget, order) · Items (room, name, budget, notes, chosen option, amount paid and date once bought) · Options (item, name, price, link, dimensions, notes, photo path) · Wants (one per person per item: must-haves, nice-to-haves) · option photos in a private storage bucket.
+
 ## 9. Milestones
 
 1. **Foundation** — project, Supabase, auth, household membership and access rules, responsive navigation and visual foundations.
 2. **Movies** — TMDB search, details, watchlist, watched history, ratings and reviews, filters and sorting, random picker.
 3. **Polish** — empty/loading/error states, responsive refinement, two-account sync testing, device testing (Fold7, iPad, desktop), PWA install.
 4. **Series** — done (2026-12-04).
-4b. **Food places** — built (2026-12-04). Date ideas — built (2026-12-04). Tasks — built (2026-12-05). Calendar — built (2026-12-05).
+4b. **Food places** — built (2026-12-04). Date ideas — built (2026-12-04). Tasks — built (2026-12-05). Calendar — built (2026-12-05). Renovation — built (2026-12-07).
 5. **Expansion** — further modules, wall-display mode, customisation, notifications/integrations.
 
 ## 10. Out of scope for release 1
 
-Series tracking, restaurant database, calendar integration (Google/Apple: still deferred; a subscription feed is the planned first step), expenses/budgets, renovation planning, memories/photos, tablet kiosk configuration, achievements/progression, social features — and (per §14) self-hosting and any managed↔self-hosted synchronisation.
+Series tracking, restaurant database, calendar integration (Google/Apple: still deferred; a subscription feed is the planned first step), expenses/budgets, memories/photos, tablet kiosk configuration, achievements/progression, social features — and (per §14) self-hosting and any managed↔self-hosted synchronisation.
 
 ## 11. Open decisions
 

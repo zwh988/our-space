@@ -392,8 +392,77 @@ ok('Deleting the date idea keeps the event and clears the link', r.rows.length =
 r = await as(B, `delete from calendar_events where id = $1 returning id`, [evId])
 ok('B deletes an event', r.rows.length === 1, r.error)
 
+// --- renovation
+r = await as(A, `insert into renovation_rooms (household_id, name, budget_cents, added_by) values ($1, 'Kitchen', 480000, $2) returning id`, [hid, A])
+ok('A adds a room with a budget', !r.error, r.error)
+const roomK = r.rows[0]?.id
+r = await as(B, `insert into renovation_rooms (household_id, name, added_by) values ($1, 'kitchen', $2)`, [hid, B])
+ok('Room names are unique per household (any case)', !!r.error, r.error)
+r = await as(C, `insert into renovation_rooms (household_id, name, added_by) values ($1, 'Kitchen', $2) returning id`, [hidC, C])
+ok('Another household can use the same room name', !r.error, r.error)
+const roomC = r.rows[0]?.id
+r = await as(A, `insert into renovation_rooms (household_id, name, budget_cents, added_by) values ($1, 'Minus', -1, $2)`, [hid, A])
+ok('A negative budget is rejected', !!r.error, r.error)
+r = await as(B, `insert into renovation_items (household_id, room_id, name, budget_cents, added_by) values ($1, $2, 'Fridge', 150000, $3) returning id`, [hid, roomK, B])
+ok('B adds an item to the room', !r.error, r.error)
+const itemF = r.rows[0]?.id
+r = await as(A, `insert into renovation_items (household_id, room_id, name, added_by) values ($1, $2, 'Sneaky', $3)`, [hid, roomC, A])
+ok("An item cannot go in another household's room", /does not belong/.test(r.error ?? ''), r.error)
+r = await as(A, `insert into renovation_products (household_id, item_id, name, price_cents, link, photo, added_by) values ($1, $2, 'Fridge X', 129900, 'https://shop.example/x', $3, $4) returning id`, [hid, itemF, `${hid}/${A}/x.jpg`, A])
+ok('A adds an option with a price, link and photo', !r.error, r.error)
+const prodX = r.rows[0]?.id
+r = await as(A, `insert into renovation_products (household_id, item_id, name, added_by) values ($1, $2, 'Fridge Y', $3) returning id`, [hid, itemF, A])
+const prodY = r.rows[0]?.id
+r = await as(A, `insert into renovation_products (household_id, item_id, name, photo, added_by) values ($1, $2, 'Bad photo', $3, $4)`, [hid, itemF, `${hidC}/${A}/x.jpg`, A])
+ok("An option photo must be in this household's folder", /photo path/.test(r.error ?? ''), r.error)
+r = await as(A, `insert into renovation_products (household_id, item_id, name, link, added_by) values ($1, $2, 'Bad link', 'javascript:alert(1)', $3)`, [hid, itemF, A])
+ok('An option link must be http(s)', !!r.error, r.error)
+r = await as(B, `update renovation_items set chosen_product_id = $2 where id = $1 returning id`, [itemF, prodX])
+ok('B chooses an option', r.rows.length === 1, r.error)
+r = await as(B, `insert into renovation_items (household_id, room_id, name, added_by) values ($1, $2, 'Oven', $3) returning id`, [hid, roomK, B])
+const itemO = r.rows[0]?.id
+r = await as(B, `update renovation_items set chosen_product_id = $2 where id = $1`, [itemO, prodY])
+ok("An item cannot choose another item's option", /one of this item/.test(r.error ?? ''), r.error)
+r = await as(A, `update renovation_items set bought_on = '2027-01-10' where id = $1`, [itemO])
+ok('A bought date needs the amount paid', /bought_date_needs_paid/.test(r.error ?? ''), r.error)
+r = await as(A, `update renovation_items set paid_cents = 125000, bought_on = '2027-01-10' where id = $1 returning id`, [itemF])
+ok('A marks the item bought', r.rows.length === 1, r.error)
+r = await as(A, `insert into renovation_wants (household_id, item_id, user_id, must_have) values ($1, $2, $3, 'Freezer at the bottom')`, [hid, itemF, A])
+ok('A notes a must-have', !r.error, r.error)
+r = await as(A, `insert into renovation_wants (household_id, item_id, user_id, nice_to_have) values ($1, $2, $3, 'Ice maker')`, [hid, itemF, B])
+ok("An import can fill in B's wants too", !r.error, r.error)
+r = await as(A, `insert into renovation_wants (household_id, item_id, user_id, must_have) values ($1, $2, $3, 'x')`, [hid, itemF, A])
+ok('One set of wants per person per item', !!r.error, r.error)
+r = await as(A, `insert into renovation_wants (household_id, item_id, user_id, must_have) values ($1, $2, $3, 'x')`, [hid, itemO, C])
+ok('Wants cannot be for someone outside the household', /not in this household/.test(r.error ?? ''), r.error)
+r = await as(C, `select (select count(*) from renovation_items) + (select count(*) from renovation_products) + (select count(*) from renovation_wants) as n`)
+ok("C sees none of A's renovation", Number(r.rows[0]?.n) === 0, r.error)
+r = await as(C, `update renovation_rooms set budget_cents = 0 where id = $1 returning id`, [roomK])
+ok("C cannot change A's rooms", r.rows.length === 0, r.error)
+r = await as(B, `delete from renovation_products where id = $1 returning id`, [prodX])
+ok('B deletes the chosen option', r.rows.length === 1, r.error)
+r = await as(A, `select chosen_product_id, paid_cents from renovation_items where id = $1`, [itemF])
+ok('Deleting the chosen option clears the choice and keeps what was paid', r.rows[0]?.chosen_product_id === null && Number(r.rows[0]?.paid_cents) === 125000, r.error)
+await as(B, `update renovation_items set chosen_product_id = $2 where id = $1`, [itemO, null])
+r = await as(A, `insert into renovation_products (household_id, item_id, name, added_by) values ($1, $2, 'Oven Z', $3) returning id`, [hid, itemO, A])
+await as(A, `update renovation_items set chosen_product_id = $2 where id = $1`, [itemO, r.rows[0]?.id])
+r = await as(A, `delete from renovation_rooms where id = $1 returning id`, [roomK])
+ok('A deletes the room (with a chosen option inside)', r.rows.length === 1, r.error)
+r = await as(B, `select (select count(*) from renovation_items) + (select count(*) from renovation_products) + (select count(*) from renovation_wants) as n`)
+ok('Items, options and wants went with the room', Number(r.rows[0]?.n) === 0, r.error)
+r = await db.query(`select public from storage.buckets where id = 'renovation-photos'`)
+ok('renovation-photos bucket exists and is private', r.rows.length === 1 && r.rows[0].public === false)
+r = await as(B, `insert into storage.objects (bucket_id, name) values ('renovation-photos', $1)`, [`${hid}/${A}/sneaky.jpg`])
+ok("B cannot upload into A's renovation folder", !!r.error, r.error)
+
 // --- anonymous
 await db.exec(`reset role; select set_config('request.jwt.claim.sub', '', false); set role anon;`)
+try {
+  await db.query('select * from renovation_items')
+  ok('Anon cannot read renovation items', false)
+} catch (e) {
+  ok('Anon cannot read renovation items', true, e.message)
+}
 try {
   await db.query('select * from calendar_events')
   ok('Anon cannot read calendar events', false)
@@ -439,7 +508,7 @@ try {
 await db.exec('reset role')
 
 r = await db.query(`select count(*)::int n from pg_publication_tables where pubname = 'supabase_realtime'`)
-ok('Realtime publication includes the 14 tables', r.rows[0].n === 14)
+ok('Realtime publication includes the 18 tables', r.rows[0].n === 18)
 
 console.log(`\n${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)

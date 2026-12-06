@@ -243,3 +243,26 @@ export function CalendarArt({ label = 'A calendar page' }: { label?: string }) {
     </Frame>
   )
 }
+
+export function RenovationArt({ label = 'A paint roller by a little house' }: { label?: string }) {
+  return (
+    <Frame label={label}>
+      {/* house */}
+      <path d="M34 60 l30 -26 l30 26 v40 h-60z" fill="#fff" {...S} />
+      <path d="M28 62 l36 -32 l36 32" fill="none" {...S} strokeWidth={4} />
+      <rect x="56" y="76" width="16" height="24" rx="3" fill="#d6b874" {...S} />
+      <rect x="40" y="66" width="12" height="12" rx="2" fill="#a9c4d6" {...S} strokeWidth={2.5} />
+      {/* fresh paint stripe */}
+      <path d="M78 70 h12 v30 h-12z" fill="#86a897" opacity={0.55} />
+      {/* paint roller */}
+      <rect x="96" y="34" width="38" height="16" rx="6" fill="#86a897" {...S} transform="rotate(-12 115 42)" />
+      <path d="M134 40 q10 -2 10 8 v10 q0 6 -8 7 l-20 3 v12" fill="none" {...S} strokeWidth={3} />
+      <rect x="111" y="80" width="10" height="24" rx="4" fill="#c9908f" {...S} />
+      {/* drip */}
+      <path d="M104 52 q-2 6 1 8 q3 -2 1 -8z" fill="#86a897" stroke="#86a897" strokeWidth={1.5} />
+      {spark(22, 32)}
+      {spark(148, 92, 4, '#c9908f')}
+      {spark(86, 22, 4.5, '#d6b874')}
+    </Frame>
+  )
+}

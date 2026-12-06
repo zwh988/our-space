@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowRight, CalendarDays, CheckSquare, Heart, UtensilsCrossed } from 'lucide-react'
 import { MODULES, SECTION_MODULES } from '../lib/modules'
@@ -8,10 +9,13 @@ import { useTasks } from '../state/Tasks'
 import { useCalendar } from '../state/Calendar'
 import { todayISO } from '../lib/format'
 
+// Only shown inside the household routes, which mount the renovation provider (App.tsx).
+const RenovationCard = lazy(() => import('./Renovation').then((m) => ({ default: m.RenovationCard })))
+
 const COPY = {
   explore: { title: 'Explore', lead: 'Discovering new things together.' },
   plans: { title: 'Plans', lead: 'Keeping track of what’s coming up.' },
-  household: { title: 'Household', lead: 'Running the home together. Planned for a later release.' },
+  household: { title: 'Household', lead: 'Running the home together.' },
 }
 
 export function SectionPage({ section }: { section: keyof typeof SECTION_MODULES }) {
@@ -102,6 +106,11 @@ export function SectionPage({ section }: { section: keyof typeof SECTION_MODULES
               </p>
             </div>
           </Link>
+        )}
+        {section === 'household' && (
+          <Suspense fallback={null}>
+            <RenovationCard />
+          </Suspense>
         )}
         {SECTION_MODULES[section].map((k) => (
           <PlaceholderCard key={k} m={MODULES[k]} />

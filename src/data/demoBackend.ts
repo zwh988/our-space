@@ -1,4 +1,4 @@
-import type { CalendarData, CalendarEvent, CalendarEventInput, Collection, DateData, DateIdea, DateRating, FoodData, FoodPlace, FoodRating, Membership, Movie, MovieMeta, Rating, SessionUser, Task, TaskData, WatchedRecord, WatchlistEntry } from '../lib/types'
+import type { CalendarData, CalendarEvent, CalendarEventInput, ProductInput, RenovationData, RenovationItem, RenovationProduct, Collection, DateData, DateIdea, DateRating, FoodData, FoodPlace, FoodRating, Membership, Movie, MovieMeta, Rating, SessionUser, Task, TaskData, WatchedRecord, WatchlistEntry } from '../lib/types'
 import type { Backend } from './backend'
 import { DEMO_CATALOGUE, DEMO_SERIES } from './demoCatalogue'
 import { withKind } from '../lib/media'
@@ -359,6 +359,93 @@ function loadCalendarDb(): CalendarData {
 function saveCalendarDb(db: CalendarData) {
   localStorage.setItem(CALENDAR_KEY, JSON.stringify(db))
 }
+
+/* ---- Renovation ---- */
+
+const RENOVATION_KEY = 'our-space-demo-renovation-v1'
+
+function seedRenovation(): RenovationData {
+  const [a, s] = DEMO_USERS.map((u) => u.id)
+  const created = daysAgo(20)
+  const data: RenovationData = { rooms: [], items: [], products: [], wants: [] }
+  const room = (name: string, budget: number | null) => {
+    const id = uuid()
+    data.rooms.push({ id, name, budgetCents: budget === null ? null : budget * 100, position: data.rooms.length, addedBy: a, createdAt: created })
+    return id
+  }
+  const item = (roomId: string, name: string, budget: number | null, extra: Partial<RenovationItem> = {}) => {
+    const id = uuid()
+    data.items.push({ id, roomId, name, budgetCents: budget === null ? null : budget * 100, notes: null, chosenProductId: null, paidCents: null, boughtOn: null, addedBy: s, createdAt: created, ...extra })
+    return id
+  }
+  const option = (itemId: string, name: string, price: number | null, extra: Partial<RenovationProduct> = {}) => {
+    const id = uuid()
+    data.products.push({ id, itemId, name, priceCents: price === null ? null : price * 100, link: null, dimensions: null, notes: null, photo: null, addedBy: a, createdAt: created, ...extra })
+    return id
+  }
+  const want = (itemId: string, userId: string, mustHave: string | null, niceToHave: string | null) => data.wants.push({ id: uuid(), itemId, userId, mustHave, niceToHave })
+
+  const kitchen = room('Kitchen', 4800)
+  const fridge = item(kitchen, 'Fridge', 1500)
+  option(fridge, 'Frostline 400 bottom freezer', 1390, { dimensions: '60 x 66 x 186 cm', link: 'https://example.com/frostline-400', notes: '- quiet\n- 2 year warranty' })
+  const fridgeB = option(fridge, 'Coolbox Duo', 1690, { dimensions: '70 x 70 x 190 cm', link: 'https://example.com/coolbox-duo' })
+  want(fridge, s, 'Freezer at the bottom', null)
+  want(fridge, a, null, 'Ice maker')
+  data.items.find((i) => i.id === fridge)!.chosenProductId = fridgeB
+  const stove = item(kitchen, 'Stove', 800)
+  want(stove, a, 'Induction', null)
+  const hood = item(kitchen, 'Cooker hood', 300)
+  const hoodA = option(hood, 'Slim 60 hood', 280)
+  Object.assign(data.items.find((i) => i.id === hood)!, { chosenProductId: hoodA, paidCents: 26500, boughtOn: dateAgo(6) })
+  item(kitchen, 'Wall clock', null)
+
+  const living = room('Living room', 4100)
+  const sofa = item(living, 'Sofa', 1000)
+  option(sofa, 'Harbour 3-seat sofa', 1199, { dimensions: '220 x 95 x 80 cm', link: 'https://example.com/harbour' })
+  option(sofa, 'Low modular sofa', 950)
+  want(sofa, s, 'Washable covers', 'A chaise end')
+  const fan = item(living, 'Ceiling fan', 300)
+  option(fan, 'Breeze 52" DC fan', 299, { dimensions: '52 inch' })
+  option(fan, 'Whisper 60" DC fan', 1930, { dimensions: '60 inch', notes: 'Very quiet' })
+  item(living, 'TV', 2000)
+
+  const bedroom = room('Bedroom', 3300)
+  const mattress = item(bedroom, 'Mattress', 2000)
+  Object.assign(data.items.find((i) => i.id === mattress)!, { paidCents: 180000, boughtOn: dateAgo(12) })
+  const bedFan = item(bedroom, 'Ceiling fan', 300)
+  want(bedFan, a, 'Has a light', null)
+
+  const study = room('Study', null)
+  const desk = item(study, 'Desk', null)
+  option(desk, 'Sit-stand desk 160', 549)
+  want(desk, a, null, 'Adjustable height')
+  return data
+}
+
+function loadRenovationDb(): RenovationData {
+  try {
+    const raw = localStorage.getItem(RENOVATION_KEY)
+    if (raw) return JSON.parse(raw) as RenovationData
+  } catch {
+    /* fall through to a fresh seed */
+  }
+  const db = seedRenovation()
+  saveRenovationDb(db)
+  return db
+}
+
+function saveRenovationDb(db: RenovationData) {
+  localStorage.setItem(RENOVATION_KEY, JSON.stringify(db))
+}
+
+/** Removes an item's rows the way the database's cascades do. */
+function dropItems(db: RenovationData, itemIds: Set<string>) {
+  db.items = db.items.filter((i) => !itemIds.has(i.id))
+  db.products = db.products.filter((p) => !itemIds.has(p.itemId))
+  db.wants = db.wants.filter((w) => !itemIds.has(w.itemId))
+}
+
+const cleanProduct = (p: ProductInput): ProductInput => ({ name: p.name, priceCents: p.priceCents, link: p.link, dimensions: p.dimensions, notes: p.notes, photo: p.photo })
 
 /** The same clean-up the Supabase backend does on the way in. */
 function cleanEvent(input: CalendarEventInput): CalendarEventInput {
@@ -790,6 +877,132 @@ export function createDemoBackend(): Backend {
       return () => window.removeEventListener('storage', onStorage)
     },
 
+    async loadRenovation() {
+      await wait()
+      return loadRenovationDb()
+    },
+
+    async addRoom(_hid, input) {
+      await wait()
+      const db = loadRenovationDb()
+      if (db.rooms.some((r) => r.name.toLowerCase() === input.name.toLowerCase())) throw new Error('There’s already a room with that name')
+      const id = uuid()
+      db.rooms.push({ id, name: input.name, budgetCents: input.budgetCents, position: db.rooms.reduce((n, r) => Math.max(n, r.position + 1), 0), addedBy: me(), createdAt: new Date().toISOString() })
+      saveRenovationDb(db)
+      return id
+    },
+
+    async updateRoom(roomId, input) {
+      await wait()
+      const db = loadRenovationDb()
+      if (db.rooms.some((r) => r.id !== roomId && r.name.toLowerCase() === input.name.toLowerCase())) throw new Error('There’s already a room with that name')
+      const r = db.rooms.find((x) => x.id === roomId)
+      if (r) Object.assign(r, { name: input.name, budgetCents: input.budgetCents })
+      saveRenovationDb(db)
+    },
+
+    async deleteRoom(roomId) {
+      await wait()
+      const db = loadRenovationDb()
+      dropItems(db, new Set(db.items.filter((i) => i.roomId === roomId).map((i) => i.id)))
+      db.rooms = db.rooms.filter((r) => r.id !== roomId)
+      saveRenovationDb(db)
+    },
+
+    async addItem(_hid, input) {
+      await wait()
+      const db = loadRenovationDb()
+      const id = uuid()
+      db.items.push({ ...input, id, chosenProductId: null, paidCents: null, boughtOn: null, addedBy: me(), createdAt: new Date().toISOString() })
+      saveRenovationDb(db)
+      return id
+    },
+
+    async updateItem(itemId, input) {
+      await wait()
+      const db = loadRenovationDb()
+      const i = db.items.find((x) => x.id === itemId)
+      if (i) Object.assign(i, { roomId: input.roomId, name: input.name, budgetCents: input.budgetCents, notes: input.notes })
+      saveRenovationDb(db)
+    },
+
+    async deleteItem(itemId) {
+      await wait()
+      const db = loadRenovationDb()
+      dropItems(db, new Set([itemId]))
+      saveRenovationDb(db)
+    },
+
+    async chooseProduct(itemId, productId) {
+      await wait()
+      const db = loadRenovationDb()
+      if (productId && !db.products.some((p) => p.id === productId && p.itemId === itemId)) throw new Error('the chosen option must be one of this item’s options')
+      const i = db.items.find((x) => x.id === itemId)
+      if (i) i.chosenProductId = productId
+      saveRenovationDb(db)
+    },
+
+    async setBought(itemId, paidCents, boughtOn) {
+      await wait()
+      const db = loadRenovationDb()
+      const i = db.items.find((x) => x.id === itemId)
+      if (i) Object.assign(i, { paidCents, boughtOn: paidCents === null ? null : boughtOn })
+      saveRenovationDb(db)
+    },
+
+    async addProduct(_hid, itemId, input) {
+      await wait()
+      const db = loadRenovationDb()
+      const id = uuid()
+      db.products.push({ ...cleanProduct(input), id, itemId, addedBy: me(), createdAt: new Date().toISOString() })
+      saveRenovationDb(db)
+      return id
+    },
+
+    async updateProduct(productId, input) {
+      await wait()
+      const db = loadRenovationDb()
+      const p = db.products.find((x) => x.id === productId)
+      if (p) Object.assign(p, cleanProduct(input))
+      saveRenovationDb(db)
+    },
+
+    async deleteProduct(productId) {
+      await wait()
+      const db = loadRenovationDb()
+      db.products = db.products.filter((p) => p.id !== productId)
+      for (const i of db.items) if (i.chosenProductId === productId) i.chosenProductId = null
+      saveRenovationDb(db)
+    },
+
+    async saveWant(_hid, itemId, userId, mustHave, niceToHave) {
+      await wait()
+      const db = loadRenovationDb()
+      db.wants = db.wants.filter((w) => !(w.itemId === itemId && w.userId === userId))
+      if (mustHave || niceToHave) db.wants.push({ id: uuid(), itemId, userId, mustHave, niceToHave })
+      saveRenovationDb(db)
+    },
+
+    async importRenovation(_hid, batch) {
+      await wait()
+      const db = loadRenovationDb()
+      const by = me()
+      const now = new Date().toISOString()
+      db.rooms.push(...batch.rooms.map((r) => ({ ...r, addedBy: by, createdAt: now })))
+      db.items.push(...batch.items.map((i) => ({ ...i, chosenProductId: null, paidCents: null, boughtOn: null, addedBy: by, createdAt: now })))
+      db.products.push(...batch.products.map((p) => ({ ...p, addedBy: by, createdAt: now })))
+      db.wants.push(...batch.wants.map((w) => ({ ...w, id: uuid() })))
+      saveRenovationDb(db)
+    },
+
+    subscribeRenovation(_hid, onChange) {
+      const onStorage = (e: StorageEvent) => {
+        if (e.key === RENOVATION_KEY) onChange()
+      }
+      window.addEventListener('storage', onStorage)
+      return () => window.removeEventListener('storage', onStorage)
+    },
+
     // Demo photos are stored inline as data URLs; the "path" is the image itself.
     async uploadPhoto(_bucket, _hid, photo) {
       await wait()
@@ -830,4 +1043,5 @@ export function resetDemo() {
   localStorage.removeItem(DATES_KEY)
   localStorage.removeItem(TASKS_KEY)
   localStorage.removeItem(CALENDAR_KEY)
+  localStorage.removeItem(RENOVATION_KEY)
 }
