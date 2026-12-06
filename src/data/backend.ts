@@ -1,5 +1,5 @@
 import { DEMO_MODE } from '../lib/config'
-import type { CalendarData, CalendarEventInput, ItemInput, ProductInput, RenovationBatch, RenovationData, RoomInput, Collection, DateData, DateIdeaInput, FoodData, FoodPlaceInput, Membership, MovieMeta, PhotoBucket, SessionUser, TaskData, TaskInput, Tier } from '../lib/types'
+import type { CalendarData, CalendarEventInput, ExpenseData, ExpenseInput, SettlementInput, ItemInput, ProductInput, RenovationBatch, RenovationData, RoomInput, Collection, DateData, DateIdeaInput, FoodData, FoodPlaceInput, Membership, MovieMeta, PhotoBucket, SessionUser, TaskData, TaskInput, Tier } from '../lib/types'
 import { createDemoBackend } from './demoBackend'
 import { createSupabaseBackend } from './supabaseBackend'
 
@@ -102,6 +102,14 @@ export interface Backend {
   /** Adds a whole batch (an import). If a step fails, the rooms it added are removed again. */
   importRenovation(householdId: string, batch: RenovationBatch): Promise<void>
   subscribeRenovation(householdId: string, onChange: () => void): () => void
+
+  loadExpenses(householdId: string): Promise<ExpenseData>
+  addExpense(householdId: string, input: ExpenseInput): Promise<string>
+  updateExpense(expenseId: string, input: ExpenseInput): Promise<void>
+  deleteExpense(expenseId: string): Promise<void>
+  addSettlement(householdId: string, input: SettlementInput): Promise<void>
+  deleteSettlement(settlementId: string): Promise<void>
+  subscribeExpenses(householdId: string, onChange: () => void): () => void
 
   /** Stores one (already compressed) photo of mine; returns its storage path. */
   uploadPhoto(bucket: PhotoBucket, householdId: string, photo: Blob): Promise<string>

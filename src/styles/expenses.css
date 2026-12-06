@@ -1,0 +1,114 @@
+/* Household → Expenses */
+
+.balance-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  border: 2px solid var(--ink);
+  border-radius: var(--r-md);
+  background: #fff;
+  padding: 14px 16px;
+  margin-bottom: 14px;
+}
+.balance-panel.owed {
+  background: var(--mint-soft);
+}
+.balance-panel.owe {
+  background: var(--sun-soft);
+}
+.balance-figure {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.balance-card .balance-figure {
+  font-size: 1.15rem;
+}
+
+.expense-item strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.expense-item .task-open {
+  padding-left: 12px;
+}
+.expense-receipt-icon {
+  flex: none;
+  color: var(--ink-2);
+}
+.expense-lent {
+  color: #4f7f69 !important;
+}
+.expense-owe {
+  color: var(--danger) !important;
+}
+.settle-item {
+  border-style: dashed;
+  background: var(--paper-2);
+}
+.expense-share-note {
+  margin: -4px 0 0;
+}
+
+/* By category */
+.expense-month-view .chip-row {
+  margin: 4px 0 10px;
+}
+.expense-month-total {
+  margin: 0 0 12px;
+  font-size: 1.05rem;
+}
+.expense-month-total strong {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+}
+.expense-cats {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.expense-cats li {
+  display: grid;
+  grid-template-columns: minmax(0, 9.5em) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+}
+.expense-cat-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.expense-cat-bar {
+  height: 12px;
+  border-radius: 999px;
+  background: var(--paper-2);
+  border: 1.5px solid var(--ink);
+  overflow: hidden;
+}
+.expense-cat-bar span {
+  display: block;
+  height: 100%;
+}
+.expense-cat-total {
+  font-weight: 800;
+  white-space: nowrap;
+}
+@media (max-width: 420px) {
+  .expense-cats li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .expense-cat-bar {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}

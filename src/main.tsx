@@ -18,6 +18,7 @@ import './styles/food.css'
 import './styles/tasks.css'
 import './styles/calendar.css'
 import './styles/renovation.css'
+import './styles/expenses.css'
 import App from './App'
 
 registerSW({ immediate: true })

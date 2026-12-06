@@ -218,6 +218,65 @@ describe('demo flows', () => {
     expect(detail.getByRole('link', { name: 'Open link' })).toHaveAttribute('href', 'https://shop.example/stove')
   })
 
+  it('adds a shared expense, then settles up', async () => {
+    const user = await openAs('#/household/expenses')
+    const balance = within(await screen.findByRole('region', { name: 'Balance' }, SLOW))
+    expect(await balance.findByText('You owe Sam $163.50', {}, SLOW)).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /add an expense/i }))
+    const add = await dialog(/^add an expense$/i)
+    await user.type(add.getByLabelText('What was it?'), 'Pizza')
+    await user.type(add.getByLabelText('Amount'), '50')
+    expect(add.getByText('Sam owes $25.')).toBeInTheDocument()
+    await user.click(add.getByRole('radio', { name: /eating out/i }))
+    await user.click(add.getByRole('button', { name: 'Add expense' }))
+    expect(await balance.findByText('You owe Sam $138.50', {}, SLOW)).toBeInTheDocument()
+    const row = (await screen.findByText('Pizza', {}, SLOW)).closest('li')!
+    expect(within(row).getByText('You paid · split equally')).toBeInTheDocument()
+    expect(within(row).getByText('you lent $25')).toBeInTheDocument()
+
+    await user.click(balance.getByRole('button', { name: 'Settle up' }))
+    const settle = await dialog(/^settle up$/i)
+    expect(settle.getByRole('radio', { name: 'I paid Sam' })).toHaveAttribute('aria-checked', 'true')
+    expect(settle.getByLabelText('Amount')).toHaveValue('138.50')
+    await user.click(settle.getByRole('button', { name: 'Record payment' }))
+    expect(await balance.findByText('You’re all square', {}, SLOW)).toBeInTheDocument()
+    expect(screen.getByText(/You paid Sam \$138\.50/)).toBeInTheDocument()
+  })
+
+  it('records a custom split by percentage that the other person paid', async () => {
+    const user = await openAs('#/household/expenses')
+    await user.click(await screen.findByRole('button', { name: /add an expense/i }, SLOW))
+    const add = await dialog(/^add an expense$/i)
+    await user.type(add.getByLabelText('What was it?'), 'Taxi')
+    await user.type(add.getByLabelText('Amount'), '80')
+    await user.click(add.getByRole('radio', { name: 'Sam' }))
+    await user.click(add.getByRole('radio', { name: 'Custom' }))
+    await user.selectOptions(add.getByLabelText('Share as'), 'percent')
+    await user.type(add.getByLabelText('Your share'), '25')
+    expect(add.getByText('You owe $20.')).toBeInTheDocument()
+    await user.click(add.getByRole('button', { name: 'Add expense' }))
+    const row = (await screen.findByText('Taxi', {}, SLOW)).closest('li')!
+    expect(within(row).getByText('Sam paid · your share $20')).toBeInTheDocument()
+    expect(within(row).getByText('you owe $20')).toBeInTheDocument()
+    expect(await screen.findByText('You owe Sam $183.50', {}, SLOW)).toBeInTheDocument()
+  })
+
+  it('shows the balance on Home and on the Household page', async () => {
+    await openAs('#/')
+    const card = within((await screen.findByRole('heading', { name: 'Expenses' }, SLOW)).closest('section')!)
+    expect(await card.findByText('You owe Sam $163.50', {}, SLOW)).toBeInTheDocument()
+  })
+
+  it('breaks a month down by category', async () => {
+    // The sample weekly shop is dated yesterday, so look at yesterday's month (today may be the 1st).
+    const user = await openAs(`#/household/expenses?view=month&month=${addDaysISO(todayISO(), -1).slice(0, 7)}`)
+    const view = within(await screen.findByRole('region', { name: /^spending in/i }, SLOW))
+    expect(await view.findByText('Groceries', {}, SLOW)).toBeInTheDocument()
+    await user.click(view.getByRole('radio', { name: 'Just my part' }))
+    expect(view.getByText('your part')).toBeInTheDocument()
+  })
+
   it('imports rooms, items and options from Airtable CSVs', async () => {
     const user = await openAs('#/household/renovation')
     await user.click(await screen.findByRole('button', { name: 'Import from Airtable' }, SLOW))

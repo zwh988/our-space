@@ -1,4 +1,4 @@
-import type { CalendarData, CalendarEvent, CalendarEventInput, ProductInput, RenovationData, RenovationItem, RenovationProduct, Collection, DateData, DateIdea, DateRating, FoodData, FoodPlace, FoodRating, Membership, Movie, MovieMeta, Rating, SessionUser, Task, TaskData, WatchedRecord, WatchlistEntry } from '../lib/types'
+import type { CalendarData, CalendarEvent, CalendarEventInput, Expense, ExpenseData, ExpenseInput, ProductInput, RenovationData, RenovationItem, RenovationProduct, Collection, DateData, DateIdea, DateRating, FoodData, FoodPlace, FoodRating, Membership, Movie, MovieMeta, Rating, SessionUser, Task, TaskData, WatchedRecord, WatchlistEntry } from '../lib/types'
 import type { Backend } from './backend'
 import { DEMO_CATALOGUE, DEMO_SERIES } from './demoCatalogue'
 import { withKind } from '../lib/media'
@@ -359,6 +359,69 @@ function loadCalendarDb(): CalendarData {
 function saveCalendarDb(db: CalendarData) {
   localStorage.setItem(CALENDAR_KEY, JSON.stringify(db))
 }
+
+/* ---- Expenses ---- */
+
+const EXPENSES_KEY = 'our-space-demo-expenses-v1'
+
+function seedExpenses(): ExpenseData {
+  const [a, s] = DEMO_USERS.map((u) => u.id)
+  const today = todayISO()
+  const day = (n: number) => addDaysISO(today, n)
+  const ex = (p: Partial<Expense> & Pick<Expense, 'description' | 'amountCents' | 'spentOn' | 'paidBy'>): Expense => ({
+    id: uuid(),
+    category: 'other',
+    split: 'equal',
+    otherShareCents: Math.floor(p.amountCents / 2),
+    notes: null,
+    receipt: null,
+    addedBy: p.paidBy,
+    createdAt: new Date(`${p.spentOn}T12:00:00Z`).toISOString(),
+    ...p,
+  })
+  return {
+    expenses: [
+      ex({ description: 'Weekly shop', amountCents: 8640, spentOn: day(-1), paidBy: a, category: 'groceries' }),
+      ex({ description: 'Ramen night', amountCents: 5200, spentOn: day(-3), paidBy: s, category: 'eating_out' }),
+      ex({ description: 'Electricity bill', amountCents: 11890, spentOn: day(-6), paidBy: s, category: 'home' }),
+      ex({ description: 'Concert tickets', amountCents: 16000, spentOn: day(-9), paidBy: a, category: 'fun', split: 'custom', otherShareCents: 8000, notes: 'Alex paid for both; Sam covers their own ticket.' }),
+      ex({ description: 'Birthday flowers for Sam', amountCents: 4500, spentOn: day(-12), paidBy: a, category: 'gifts', split: 'none', otherShareCents: 0 }),
+      ex({ description: 'Haircut', amountCents: 3500, spentOn: day(-14), paidBy: s, category: 'health', split: 'other', otherShareCents: 3500, notes: 'Sam paid for Alex’s.' }),
+      ex({ description: 'Train to the coast', amountCents: 6400, spentOn: day(-20), paidBy: s, category: 'transport' }),
+      ex({ description: 'Market produce', amountCents: 3150, spentOn: day(-35), paidBy: a, category: 'groceries' }),
+      ex({ description: 'Weekend cabin', amountCents: 42000, spentOn: day(-40), paidBy: s, category: 'travel', split: 'custom', otherShareCents: 25000 }),
+    ],
+    settlements: [{ id: uuid(), amountCents: 10000, paidBy: a, paidTo: s, settledOn: day(-30), note: 'Bank transfer', addedBy: a, createdAt: new Date(`${day(-30)}T12:00:00Z`).toISOString() }],
+  }
+}
+
+function loadExpensesDb(): ExpenseData {
+  try {
+    const raw = localStorage.getItem(EXPENSES_KEY)
+    if (raw) return JSON.parse(raw) as ExpenseData
+  } catch {
+    /* fall through to a fresh seed */
+  }
+  const db = seedExpenses()
+  saveExpensesDb(db)
+  return db
+}
+
+function saveExpensesDb(db: ExpenseData) {
+  localStorage.setItem(EXPENSES_KEY, JSON.stringify(db))
+}
+
+const cleanExpense = (e: ExpenseInput): ExpenseInput => ({
+  description: e.description,
+  amountCents: e.amountCents,
+  spentOn: e.spentOn,
+  paidBy: e.paidBy,
+  category: e.category,
+  split: e.split,
+  otherShareCents: e.otherShareCents,
+  notes: e.notes,
+  receipt: e.receipt,
+})
 
 /* ---- Renovation ---- */
 
@@ -877,6 +940,57 @@ export function createDemoBackend(): Backend {
       return () => window.removeEventListener('storage', onStorage)
     },
 
+    async loadExpenses() {
+      await wait()
+      return loadExpensesDb()
+    },
+
+    async addExpense(_hid, input) {
+      await wait()
+      const db = loadExpensesDb()
+      const id = uuid()
+      db.expenses.push({ ...cleanExpense(input), id, addedBy: me(), createdAt: new Date().toISOString() })
+      saveExpensesDb(db)
+      return id
+    },
+
+    async updateExpense(expenseId, input) {
+      await wait()
+      const db = loadExpensesDb()
+      const e = db.expenses.find((x) => x.id === expenseId)
+      if (e) Object.assign(e, cleanExpense(input))
+      saveExpensesDb(db)
+    },
+
+    async deleteExpense(expenseId) {
+      await wait()
+      const db = loadExpensesDb()
+      db.expenses = db.expenses.filter((e) => e.id !== expenseId)
+      saveExpensesDb(db)
+    },
+
+    async addSettlement(_hid, input) {
+      await wait()
+      const db = loadExpensesDb()
+      db.settlements.push({ ...input, id: uuid(), addedBy: me(), createdAt: new Date().toISOString() })
+      saveExpensesDb(db)
+    },
+
+    async deleteSettlement(settlementId) {
+      await wait()
+      const db = loadExpensesDb()
+      db.settlements = db.settlements.filter((s) => s.id !== settlementId)
+      saveExpensesDb(db)
+    },
+
+    subscribeExpenses(_hid, onChange) {
+      const onStorage = (e: StorageEvent) => {
+        if (e.key === EXPENSES_KEY) onChange()
+      }
+      window.addEventListener('storage', onStorage)
+      return () => window.removeEventListener('storage', onStorage)
+    },
+
     async loadRenovation() {
       await wait()
       return loadRenovationDb()
@@ -1044,4 +1158,5 @@ export function resetDemo() {
   localStorage.removeItem(TASKS_KEY)
   localStorage.removeItem(CALENDAR_KEY)
   localStorage.removeItem(RENOVATION_KEY)
+  localStorage.removeItem(EXPENSES_KEY)
 }

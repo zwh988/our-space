@@ -455,8 +455,57 @@ ok('renovation-photos bucket exists and is private', r.rows.length === 1 && r.ro
 r = await as(B, `insert into storage.objects (bucket_id, name) values ('renovation-photos', $1)`, [`${hid}/${A}/sneaky.jpg`])
 ok("B cannot upload into A's renovation folder", !!r.error, r.error)
 
+// --- expenses
+const exp = (who, cols, vals) => as(who, `insert into expenses (household_id, added_by, ${cols}) values ($1, $2, ${vals.map((_, i) => '$' + (i + 3)).join(', ')}) returning id`, [hid, who, ...vals])
+r = await exp(A, 'description, amount_cents, spent_on, paid_by, category, split, other_share_cents', ['Groceries', 8001, '2026-12-06', A, 'groceries', 'equal', 4000])
+ok('A adds an equal split (odd cent either way)', !r.error, r.error)
+const expA = r.rows[0]?.id
+r = await exp(B, 'description, amount_cents, spent_on, paid_by, split, other_share_cents', ['Dinner', 6000, '2026-12-06', B, 'equal', 2000])
+ok('An equal split must be half', /share_matches_split/.test(r.error ?? ''), r.error)
+r = await exp(B, 'description, amount_cents, spent_on, paid_by, split, other_share_cents', ['Gift for A', 3000, '2026-12-06', B, 'other', 3000])
+ok('B adds something bought for A', !r.error, r.error)
+r = await exp(B, 'description, amount_cents, spent_on, paid_by, split, other_share_cents', ['Lunch', 1500, '2026-12-06', B, 'none', 0])
+ok('B adds a not-shared expense', !r.error, r.error)
+r = await exp(B, 'description, amount_cents, spent_on, paid_by, split, other_share_cents', ['Too much', 1500, '2026-12-06', B, 'custom', 1600])
+ok("A custom share can't exceed the amount", /share_within_amount/.test(r.error ?? ''), r.error)
+r = await exp(A, 'description, amount_cents, spent_on, paid_by, split, other_share_cents', ['Free', 0, '2026-12-06', A, 'none', 0])
+ok('A zero amount is rejected', !!r.error, r.error)
+r = await exp(A, 'description, amount_cents, spent_on, paid_by, split, other_share_cents', ['Stranger', 100, '2026-12-06', C, 'none', 0])
+ok('The payer must be in the household', /not in this household/.test(r.error ?? ''), r.error)
+r = await exp(A, 'description, amount_cents, spent_on, paid_by, split, other_share_cents, category', ['Odd', 100, '2026-12-06', A, 'none', 0, 'renovation'])
+ok('Unknown category is rejected', !!r.error, r.error)
+r = await exp(A, 'description, amount_cents, spent_on, paid_by, split, other_share_cents, receipt', ['Receipt', 100, '2026-12-06', A, 'none', 0, `${hidC}/${A}/r.jpg`])
+ok("A receipt must be in this household's folder", /receipt path/.test(r.error ?? ''), r.error)
+r = await as(A, `insert into expenses (household_id, added_by, description, amount_cents, spent_on, paid_by, split, other_share_cents) values ($1, $2, 'As B', 100, '2026-12-06', $2, 'none', 0)`, [hid, B])
+ok('A cannot add an expense as B', !!r.error, r.error)
+r = await as(B, `insert into settlements (household_id, amount_cents, paid_by, paid_to, settled_on, added_by) values ($1, 1000, $2, $3, '2026-12-07', $2) returning id`, [hid, B, A])
+ok('B records paying A back', !r.error, r.error)
+const setId = r.rows[0]?.id
+r = await as(B, `insert into settlements (household_id, amount_cents, paid_by, paid_to, settled_on, added_by) values ($1, 1000, $2, $2, '2026-12-07', $2)`, [hid, B])
+ok("A settlement can't be to yourself", /two_people/.test(r.error ?? ''), r.error)
+r = await as(B, `insert into settlements (household_id, amount_cents, paid_by, paid_to, settled_on, added_by) values ($1, 1000, $2, $3, '2026-12-07', $2)`, [hid, B, C])
+ok('A settlement must be between members', /both people/.test(r.error ?? ''), r.error)
+r = await as(C, `select (select count(*) from expenses) + (select count(*) from settlements) as n`)
+ok("C sees none of A's expenses", Number(r.rows[0]?.n) === 0, r.error)
+r = await as(C, `update expenses set amount_cents = 1 where id = $1 returning id`, [expA])
+ok("C cannot change A's expenses", r.rows.length === 0, r.error)
+r = await as(B, `update expenses set split = 'custom', other_share_cents = 6000 where id = $1 returning id`, [expA])
+ok("B edits A's expense to a custom share", r.rows.length === 1, r.error)
+r = await as(A, `select coalesce(sum(case when paid_by = $1 then other_share_cents else -other_share_cents end), 0)::int n from expenses`, [A])
+ok('Shares add up as stored (6000 owed to A, 3000 owed to B)', r.rows[0]?.n === 3000, r.error)
+r = await as(A, `delete from settlements where id = $1 returning id`, [setId])
+ok('A deletes a settlement', r.rows.length === 1, r.error)
+r = await db.query(`select public from storage.buckets where id = 'receipt-photos'`)
+ok('receipt-photos bucket exists and is private', r.rows.length === 1 && r.rows[0].public === false)
+
 // --- anonymous
 await db.exec(`reset role; select set_config('request.jwt.claim.sub', '', false); set role anon;`)
+try {
+  await db.query('select * from expenses')
+  ok('Anon cannot read expenses', false)
+} catch (e) {
+  ok('Anon cannot read expenses', true, e.message)
+}
 try {
   await db.query('select * from renovation_items')
   ok('Anon cannot read renovation items', false)
@@ -508,7 +557,7 @@ try {
 await db.exec('reset role')
 
 r = await db.query(`select count(*)::int n from pg_publication_tables where pubname = 'supabase_realtime'`)
-ok('Realtime publication includes the 18 tables', r.rows[0].n === 18)
+ok('Realtime publication includes the 20 tables', r.rows[0].n === 20)
 
 console.log(`\n${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)

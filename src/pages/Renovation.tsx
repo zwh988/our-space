@@ -1,9 +1,9 @@
 import { lazy, Suspense, useState } from 'react'
-import { Link, Outlet } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { ArrowRight, FileUp, Hammer, Pencil, Plus } from 'lucide-react'
 import type { RenovationItem, RenovationRoom } from '../lib/types'
 import { formatMoney, itemPlanned, itemStatus, STATUS_LABEL, type ItemStatus, type Totals } from '../lib/renovation'
-import { RenovationProvider, useRenovation } from '../state/Renovation'
+import { useRenovation } from '../state/Renovation'
 import { useDetailParam, useQueryState } from '../state/useParams'
 import { ListToolbar, ResultCount } from '../components/ListToolbar'
 import { EmptyState } from '../components/EmptyState'
@@ -12,15 +12,6 @@ import { ItemDetail } from '../components/ItemDetail'
 import { ItemDialog, RoomDialog } from '../components/RenovationForms'
 
 const ImportDialog = lazy(() => import('../components/RenovationImport').then((m) => ({ default: m.ImportDialog })))
-
-/** Household routes: the renovation data loads only once you're in this part of the app. */
-export function RenovationScope() {
-  return (
-    <RenovationProvider>
-      <Outlet />
-    </RenovationProvider>
-  )
-}
 
 /** The Household page's live card. */
 export function RenovationCard() {

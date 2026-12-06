@@ -266,3 +266,28 @@ export function RenovationArt({ label = 'A paint roller by a little house' }: { 
     </Frame>
   )
 }
+
+export function ReceiptArt({ label = 'A receipt and a coin' }: { label?: string }) {
+  return (
+    <Frame label={label}>
+      {/* receipt */}
+      <path d={`M52 18 h60 v74 l-6 6 l-6 -6 l-6 6 l-6 -6 l-6 6 l-6 -6 l-6 6 l-6 -6 l-6 6 l-6 -6 z`} fill="#fff" {...S} />
+      <rect x="62" y="28" width="28" height="5" rx="2.5" fill="#2a2a2e" opacity={0.75} />
+      {[42, 52, 62].map((y) => (
+        <g key={y}>
+          <rect x="62" y={y} width="22" height="4" rx="2" fill="#2a2a2e" opacity={0.18} />
+          <rect x="92" y={y} width="10" height="4" rx="2" fill="#2a2a2e" opacity={0.18} />
+        </g>
+      ))}
+      <path d="M62 74 h40" stroke="#2a2a2e" strokeWidth={2} strokeDasharray="3 3" opacity={0.4} />
+      <rect x="62" y="80" width="18" height="5" rx="2.5" fill="#86a897" />
+      <rect x="88" y="80" width="14" height="5" rx="2.5" fill="#86a897" />
+      {/* coin */}
+      <circle cx="120" cy="84" r="15" fill="#d6b874" {...S} />
+      <circle cx="120" cy="84" r="9" fill="none" stroke="#2a2a2e" strokeWidth={2} opacity={0.35} />
+      {spark(34, 36)}
+      {spark(136, 30, 5, '#c9908f')}
+      {spark(30, 92, 4, '#86a897')}
+    </Frame>
+  )
+}

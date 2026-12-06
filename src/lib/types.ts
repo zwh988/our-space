@@ -131,7 +131,7 @@ export interface FoodData {
 }
 
 /** Private Storage buckets for people's own photos. */
-export type PhotoBucket = 'food-photos' | 'date-photos' | 'renovation-photos'
+export type PhotoBucket = 'food-photos' | 'date-photos' | 'renovation-photos' | 'receipt-photos'
 
 /* ---------------------------------------------------------------------------
  * Date ideas
@@ -335,4 +335,52 @@ export interface RenovationBatch {
   items: { id: string; roomId: string; name: string; budgetCents: number | null; notes: string | null }[]
   products: ({ id: string; itemId: string } & ProductInput)[]
   wants: { itemId: string; userId: string; mustHave: string | null; niceToHave: string | null }[]
+}
+
+/* ---------------------------------------------------------------------------
+ * Expenses
+ * ------------------------------------------------------------------------- */
+
+export type ExpenseCategory = 'groceries' | 'eating_out' | 'home' | 'transport' | 'travel' | 'fun' | 'gifts' | 'health' | 'other'
+/** equal: half each · custom: any share · other: bought for the other person · none: not shared. */
+export type ExpenseSplit = 'equal' | 'custom' | 'other' | 'none'
+
+/** Amounts are whole cents. */
+export interface ExpenseInput {
+  description: string
+  amountCents: number
+  spentOn: string
+  paidBy: string
+  category: ExpenseCategory
+  split: ExpenseSplit
+  /** What the person who didn't pay owes the one who did. */
+  otherShareCents: number
+  notes: string | null
+  /** Storage path of a receipt photo. */
+  receipt: string | null
+}
+
+export interface Expense extends ExpenseInput {
+  id: string
+  addedBy: string | null
+  createdAt: string
+}
+
+export interface SettlementInput {
+  amountCents: number
+  paidBy: string
+  paidTo: string
+  settledOn: string
+  note: string | null
+}
+
+export interface Settlement extends SettlementInput {
+  id: string
+  addedBy: string | null
+  createdAt: string
+}
+
+export interface ExpenseData {
+  expenses: Expense[]
+  settlements: Settlement[]
 }

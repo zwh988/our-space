@@ -9,8 +9,9 @@ import { useTasks } from '../state/Tasks'
 import { useCalendar } from '../state/Calendar'
 import { todayISO } from '../lib/format'
 
-// Only shown inside the household routes, which mount the renovation provider (App.tsx).
+// Only shown inside the household routes, which mount the renovation and expenses providers (App.tsx).
 const RenovationCard = lazy(() => import('./Renovation').then((m) => ({ default: m.RenovationCard })))
+const ExpensesCard = lazy(() => import('./Expenses').then((m) => ({ default: m.ExpensesCard })))
 
 const COPY = {
   explore: { title: 'Explore', lead: 'Discovering new things together.' },
@@ -109,6 +110,7 @@ export function SectionPage({ section }: { section: keyof typeof SECTION_MODULES
         )}
         {section === 'household' && (
           <Suspense fallback={null}>
+            <ExpensesCard />
             <RenovationCard />
           </Suspense>
         )}

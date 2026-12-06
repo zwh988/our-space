@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { SUPABASE_ANON_KEY } from '../lib/config'
 import { getSupabase } from '../lib/supabase'
 import { loginToEmail } from '../lib/login'
-import type { CalendarEvent, CalendarEventInput, ProductInput, RenovationData, Collection, DateCompletion, DateData, DateIdea, DateIdeaInput, DateRating, FoodData, FoodPlace, FoodPlaceInput, FoodRating, FoodVisit, Membership, Movie, MovieMeta, Rating, SessionUser, Task, TaskCompletion, TaskData, TaskInput, WatchedRecord, WatchlistEntry } from '../lib/types'
+import type { CalendarEvent, CalendarEventInput, ExpenseInput, ProductInput, RenovationData, Collection, DateCompletion, DateData, DateIdea, DateIdeaInput, DateRating, FoodData, FoodPlace, FoodPlaceInput, FoodRating, FoodVisit, Membership, Movie, MovieMeta, Rating, SessionUser, Task, TaskCompletion, TaskData, TaskInput, WatchedRecord, WatchlistEntry } from '../lib/types'
 import type { Backend } from './backend'
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- database rows are mapped by hand into the typed domain objects below */
@@ -100,6 +100,18 @@ const productToRow = (p: ProductInput) => ({
 
 /** bigint columns come back as numbers (or strings, depending on size); keep them numbers. */
 const cents = (v: unknown) => (v === null || v === undefined ? null : Number(v))
+
+const expenseToRow = (e: ExpenseInput) => ({
+  description: e.description,
+  amount_cents: e.amountCents,
+  spent_on: e.spentOn,
+  paid_by: e.paidBy,
+  category: e.category,
+  split: e.split,
+  other_share_cents: e.otherShareCents,
+  notes: e.notes,
+  receipt: e.receipt,
+})
 
 function eventToRow(e: CalendarEventInput) {
   return {
@@ -751,6 +763,78 @@ export function createSupabaseBackend(): Backend {
     subscribeRenovation(householdId, onChange) {
       const channel = sb().channel(`renovation-${householdId}`)
       for (const table of ['renovation_rooms', 'renovation_items', 'renovation_products', 'renovation_wants']) {
+        channel.on('postgres_changes', { event: '*', schema: 'public', table, filter: `household_id=eq.${householdId}` }, () => onChange())
+        channel.on('postgres_changes', { event: 'DELETE', schema: 'public', table }, () => onChange())
+      }
+      channel.subscribe()
+      return () => {
+        void sb().removeChannel(channel)
+      }
+    },
+
+    async loadExpenses(householdId) {
+      const [expenses, settlements] = await Promise.all([
+        sb().from('expenses').select('*').eq('household_id', householdId),
+        sb().from('settlements').select('*').eq('household_id', householdId),
+      ])
+      return {
+        expenses: (check(expenses) as any[]).map((r) => ({
+          id: r.id,
+          description: r.description,
+          amountCents: Number(r.amount_cents),
+          spentOn: r.spent_on,
+          paidBy: r.paid_by,
+          category: r.category,
+          split: r.split,
+          otherShareCents: Number(r.other_share_cents),
+          notes: r.notes,
+          receipt: r.receipt,
+          addedBy: r.added_by,
+          createdAt: r.created_at,
+        })),
+        settlements: (check(settlements) as any[]).map((r) => ({
+          id: r.id,
+          amountCents: Number(r.amount_cents),
+          paidBy: r.paid_by,
+          paidTo: r.paid_to,
+          settledOn: r.settled_on,
+          note: r.note,
+          addedBy: r.added_by,
+          createdAt: r.created_at,
+        })),
+      }
+    },
+
+    async addExpense(householdId, input) {
+      const me = await uid()
+      const data = check(await sb().from('expenses').insert({ ...expenseToRow(input), household_id: householdId, added_by: me }).select('id').single()) as { id: string }
+      return data.id
+    },
+
+    async updateExpense(expenseId, input) {
+      check(await sb().from('expenses').update(expenseToRow(input)).eq('id', expenseId))
+    },
+
+    async deleteExpense(expenseId) {
+      check(await sb().from('expenses').delete().eq('id', expenseId))
+    },
+
+    async addSettlement(householdId, input) {
+      const me = await uid()
+      check(
+        await sb()
+          .from('settlements')
+          .insert({ household_id: householdId, amount_cents: input.amountCents, paid_by: input.paidBy, paid_to: input.paidTo, settled_on: input.settledOn, note: input.note, added_by: me }),
+      )
+    },
+
+    async deleteSettlement(settlementId) {
+      check(await sb().from('settlements').delete().eq('id', settlementId))
+    },
+
+    subscribeExpenses(householdId, onChange) {
+      const channel = sb().channel(`expenses-${householdId}`)
+      for (const table of ['expenses', 'settlements']) {
         channel.on('postgres_changes', { event: '*', schema: 'public', table, filter: `household_id=eq.${householdId}` }, () => onChange())
         channel.on('postgres_changes', { event: 'DELETE', schema: 'public', table }, () => onChange())
       }
