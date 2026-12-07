@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { SUPABASE_ANON_KEY } from '../lib/config'
 import { getSupabase } from '../lib/supabase'
 import { loginToEmail } from '../lib/login'
-import type { CalendarEvent, CalendarEventInput, ExpenseInput, ProductInput, RenovationData, Collection, DateCompletion, DateData, DateIdea, DateIdeaInput, DateRating, FoodData, FoodPlace, FoodPlaceInput, FoodRating, FoodVisit, Membership, Movie, MovieMeta, Rating, SessionUser, Task, TaskCompletion, TaskData, TaskInput, WatchedRecord, WatchlistEntry } from '../lib/types'
+import type { BudgetCategory, GoalColor, SavingsGoalInput, CalendarEvent, CalendarEventInput, ExpenseInput, ProductInput, RenovationData, Collection, DateCompletion, DateData, DateIdea, DateIdeaInput, DateRating, FoodData, FoodPlace, FoodPlaceInput, FoodRating, FoodVisit, Membership, Movie, MovieMeta, Rating, SessionUser, Task, TaskCompletion, TaskData, TaskInput, WatchedRecord, WatchlistEntry } from '../lib/types'
 import type { Backend } from './backend'
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- database rows are mapped by hand into the typed domain objects below */
@@ -100,6 +100,16 @@ const productToRow = (p: ProductInput) => ({
 
 /** bigint columns come back as numbers (or strings, depending on size); keep them numbers. */
 const cents = (v: unknown) => (v === null || v === undefined ? null : Number(v))
+
+const goalToRow = (g: SavingsGoalInput) => ({
+  name: g.name,
+  target_cents: g.targetCents,
+  target_date: g.targetDate,
+  start_cents: g.startCents,
+  color: g.color,
+  note: g.note,
+  archived: g.archived,
+})
 
 const expenseToRow = (e: ExpenseInput) => ({
   description: e.description,
@@ -835,6 +845,103 @@ export function createSupabaseBackend(): Backend {
     subscribeExpenses(householdId, onChange) {
       const channel = sb().channel(`expenses-${householdId}`)
       for (const table of ['expenses', 'settlements']) {
+        channel.on('postgres_changes', { event: '*', schema: 'public', table, filter: `household_id=eq.${householdId}` }, () => onChange())
+        channel.on('postgres_changes', { event: 'DELETE', schema: 'public', table }, () => onChange())
+      }
+      channel.subscribe()
+      return () => {
+        void sb().removeChannel(channel)
+      }
+    },
+
+    async loadBudgets(householdId) {
+      const [budgets, goals, entries] = await Promise.all([
+        sb().from('budgets').select('*').eq('household_id', householdId),
+        sb().from('savings_goals').select('*').eq('household_id', householdId),
+        sb().from('goal_entries').select('*').eq('household_id', householdId),
+      ])
+      return {
+        budgets: (check(budgets) as any[]).map((r) => ({ id: r.id, category: r.category as BudgetCategory, month: String(r.starts_on).slice(0, 7), amountCents: r.amount_cents === null ? null : Number(r.amount_cents) })),
+        goals: (check(goals) as any[]).map((r) => ({
+          id: r.id,
+          name: r.name,
+          targetCents: Number(r.target_cents),
+          targetDate: r.target_date,
+          startCents: Number(r.start_cents),
+          color: r.color as GoalColor,
+          note: r.note,
+          archived: !!r.archived,
+          addedBy: r.added_by,
+          createdAt: r.created_at,
+        })),
+        entries: (check(entries) as any[]).map((r) => ({
+          id: r.id,
+          goalId: r.goal_id,
+          amountCents: Number(r.amount_cents),
+          person: r.person,
+          addedOn: r.added_on,
+          note: r.note,
+          addedBy: r.added_by,
+          createdAt: r.created_at,
+        })),
+      }
+    },
+
+    async setBudgets(householdId, month, changes) {
+      if (!changes.length) return
+      const me = await uid()
+      const startsOn = `${month}-01`
+      check(
+        await sb()
+          .from('budgets')
+          .upsert(
+            changes.map((c) => ({ household_id: householdId, category: c.category, starts_on: startsOn, amount_cents: c.amountCents, added_by: me })),
+            { onConflict: 'household_id,category,starts_on' },
+          ),
+      )
+      check(
+        await sb()
+          .from('budgets')
+          .delete()
+          .eq('household_id', householdId)
+          .gt('starts_on', startsOn)
+          .in(
+            'category',
+            changes.map((c) => c.category),
+          ),
+      )
+    },
+
+    async addGoal(householdId, input) {
+      const me = await uid()
+      const data = check(await sb().from('savings_goals').insert({ ...goalToRow(input), household_id: householdId, added_by: me }).select('id').single()) as { id: string }
+      return data.id
+    },
+
+    async updateGoal(goalId, input) {
+      check(await sb().from('savings_goals').update(goalToRow(input)).eq('id', goalId))
+    },
+
+    async deleteGoal(goalId) {
+      check(await sb().from('savings_goals').delete().eq('id', goalId))
+    },
+
+    async addGoalEntry(householdId, input) {
+      const me = await uid()
+      check(
+        await sb()
+          .from('goal_entries')
+          .insert({ household_id: householdId, goal_id: input.goalId, amount_cents: input.amountCents, person: input.person, added_on: input.addedOn, note: input.note, added_by: me }),
+      )
+    },
+
+    async deleteGoalEntry(entryId) {
+      check(await sb().from('goal_entries').delete().eq('id', entryId))
+    },
+
+    subscribeBudgets(householdId, onChange) {
+      const channel = sb().channel(`budgets-${householdId}`)
+      for (const table of ['budgets', 'savings_goals', 'goal_entries']) {
         channel.on('postgres_changes', { event: '*', schema: 'public', table, filter: `household_id=eq.${householdId}` }, () => onChange())
         channel.on('postgres_changes', { event: 'DELETE', schema: 'public', table }, () => onChange())
       }

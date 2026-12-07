@@ -1,6 +1,6 @@
 // Everything `npm run art` renders. Each entry: output path under public/art/, size in px, and the SVG.
 import type { ReactElement } from 'react'
-import { BowlArt, CalendarArt, ChecklistArt, ClapperArt, CloudArt, DiceArt, JarArt, PopcornArt, ReceiptArt, RenovationArt, SearchArt, TicketArt } from './Illustrations'
+import { BowlArt, CalendarArt, ChecklistArt, ClapperArt, CloudArt, DiceArt, JarArt, PiggyArt, PopcornArt, ReceiptArt, RenovationArt, SearchArt, TicketArt } from './Illustrations'
 import { AVATARS, AvatarSvg } from './PixelAvatar'
 import { HeartSvg, PixelStarSvg, SparkleSvg, TapeSvg } from './Decor'
 import { AppIconSvg, LogoSvg } from './Logo'
@@ -33,6 +33,7 @@ export const ART: ArtItem[] = [
   { file: 'illustrations/calendar.png', width: 480, height: 360, svg: <CalendarArt /> },
   { file: 'illustrations/renovation.png', width: 480, height: 360, svg: <RenovationArt /> },
   { file: 'illustrations/receipt.png', width: 480, height: 360, svg: <ReceiptArt /> },
+  { file: 'illustrations/piggy.png', width: 480, height: 360, svg: <PiggyArt /> },
   { file: 'illustrations/clapper.png', width: 360, height: 300, svg: <ClapperArt /> },
   ...Object.keys(AVATARS).map((k) => ({ file: `avatars/${k}.png`, width: 128, height: 128, svg: <AvatarSvg avatar={k} /> })),
   { file: 'decor/sparkle.png', width: 96, height: 96, svg: <SparkleSvg color={SUN} /> },

@@ -1,5 +1,5 @@
 import { DEMO_MODE } from '../lib/config'
-import type { CalendarData, CalendarEventInput, ExpenseData, ExpenseInput, SettlementInput, ItemInput, ProductInput, RenovationBatch, RenovationData, RoomInput, Collection, DateData, DateIdeaInput, FoodData, FoodPlaceInput, Membership, MovieMeta, PhotoBucket, SessionUser, TaskData, TaskInput, Tier } from '../lib/types'
+import type { BudgetCategory, BudgetData, GoalEntryInput, SavingsGoalInput, CalendarData, CalendarEventInput, ExpenseData, ExpenseInput, SettlementInput, ItemInput, ProductInput, RenovationBatch, RenovationData, RoomInput, Collection, DateData, DateIdeaInput, FoodData, FoodPlaceInput, Membership, MovieMeta, PhotoBucket, SessionUser, TaskData, TaskInput, Tier } from '../lib/types'
 import { createDemoBackend } from './demoBackend'
 import { createSupabaseBackend } from './supabaseBackend'
 
@@ -110,6 +110,16 @@ export interface Backend {
   addSettlement(householdId: string, input: SettlementInput): Promise<void>
   deleteSettlement(settlementId: string): Promise<void>
   subscribeExpenses(householdId: string, onChange: () => void): () => void
+
+  loadBudgets(householdId: string): Promise<BudgetData>
+  /** Sets each category's budget from `month` ("2026-12") on; later changes to those categories are replaced. Null clears it. */
+  setBudgets(householdId: string, month: string, changes: { category: BudgetCategory; amountCents: number | null }[]): Promise<void>
+  addGoal(householdId: string, input: SavingsGoalInput): Promise<string>
+  updateGoal(goalId: string, input: SavingsGoalInput): Promise<void>
+  deleteGoal(goalId: string): Promise<void>
+  addGoalEntry(householdId: string, input: GoalEntryInput): Promise<void>
+  deleteGoalEntry(entryId: string): Promise<void>
+  subscribeBudgets(householdId: string, onChange: () => void): () => void
 
   /** Stores one (already compressed) photo of mine; returns its storage path. */
   uploadPhoto(bucket: PhotoBucket, householdId: string, photo: Blob): Promise<string>

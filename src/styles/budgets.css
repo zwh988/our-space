@@ -1,0 +1,280 @@
+/* Household → Budgets */
+
+.budget-overall {
+  border: 2px solid var(--ink);
+  border-radius: var(--r-md);
+  background: #fff;
+  padding: 14px 16px;
+  margin-bottom: 12px;
+}
+.budget-overall.over {
+  background: var(--sun-soft);
+}
+.budget-overall-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin-bottom: 10px;
+}
+.budget-overall-head p {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.budget-overall-head strong {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+}
+.budget-elapsed {
+  margin: 8px 0 0;
+}
+.budget-left {
+  font-weight: 800;
+  color: #4f7f69;
+  white-space: nowrap;
+}
+.budget-left.over {
+  color: var(--danger);
+}
+
+.budget-bar {
+  position: relative;
+  display: block;
+  height: 14px;
+  border-radius: 999px;
+  background: var(--paper-2);
+  border: 1.5px solid var(--ink);
+  overflow: hidden;
+}
+.budget-bar-fill {
+  display: block;
+  height: 100%;
+}
+.budget-bar-today {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--ink);
+  opacity: 0.55;
+}
+
+.budget-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+
+.budget-lines {
+  list-style: none;
+  margin: 0 0 16px;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 10px;
+}
+.budget-line {
+  display: grid;
+  gap: 6px;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 2px solid var(--ink);
+  border-radius: var(--r-md);
+  background: #fff;
+  color: inherit;
+  text-decoration: none;
+}
+.budget-line-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.budget-line-figures {
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.budget-unbudgeted ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.budget-unbudgeted a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 4px;
+  color: inherit;
+  text-decoration: none;
+  border-bottom: 1.5px dashed #d8d2c4;
+}
+
+/* Budget form */
+.budget-form-lead {
+  margin: 0 0 10px;
+}
+.budget-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr));
+  gap: 8px 12px;
+  margin-bottom: 10px;
+}
+.budget-field-total {
+  grid-column: 1 / -1;
+}
+.budget-field input {
+  min-width: 0;
+  width: 100%;
+}
+
+/* Goals */
+.goal-list {
+  list-style: none;
+  margin: 0 0 16px;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  gap: 10px;
+}
+.goal-card {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  padding: 12px 14px;
+  border: 2px solid var(--ink);
+  border-left-width: 8px;
+  border-radius: var(--r-md);
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.goal-card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.goal-card-head strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.goal-card-figures {
+  font-weight: 800;
+  white-space: nowrap;
+}
+.goal-bar {
+  display: block;
+  height: 14px;
+  border-radius: 999px;
+  background: var(--paper-2);
+  border: 1.5px solid var(--ink);
+  overflow: hidden;
+}
+.goal-bar span {
+  display: block;
+  height: 100%;
+}
+.goal-pace {
+  margin: 0;
+  font-size: 0.92rem;
+  color: var(--ink-2);
+}
+.goal-pace.on {
+  color: #4f7f69;
+  font-weight: 700;
+}
+.goal-pace.behind {
+  color: var(--danger);
+}
+.goal-archived {
+  margin-top: 8px;
+}
+.goal-archived summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.goal-detail {
+  display: grid;
+  gap: 10px;
+}
+.goal-figures {
+  margin: 0;
+}
+.goal-figures strong {
+  font-family: var(--font-display);
+  font-size: 1.4rem;
+}
+.goal-note {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.goal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.goal-history-title {
+  margin: 6px 0 0;
+  font-size: 1rem;
+}
+.goal-history {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+.goal-history li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  border-bottom: 1.5px dashed #d8d2c4;
+  overflow-wrap: anywhere;
+}
+.goal-in {
+  color: #4f7f69;
+}
+.goal-out {
+  color: var(--danger);
+}
+.goal-colors {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.goal-colors legend {
+  padding: 0;
+  margin-bottom: 4px;
+}
+.goal-swatch {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 2px solid var(--ink);
+  cursor: pointer;
+}
+.goal-swatch.on {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}

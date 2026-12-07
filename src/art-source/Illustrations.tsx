@@ -291,3 +291,35 @@ export function ReceiptArt({ label = 'A receipt and a coin' }: { label?: string 
     </Frame>
   )
 }
+
+/** Budgets: a piggy bank with a coin going in. */
+export function PiggyArt({ label = 'A piggy bank with a coin' }: { label?: string }) {
+  return (
+    <Frame label={label}>
+      {/* legs */}
+      {[54, 70, 92, 106].map((x) => (
+        <rect key={x} x={x} y="88" width="11" height="16" rx="4" fill="#d9a3a2" {...S} />
+      ))}
+      {/* tail */}
+      <path d="M124 66 q12 -4 8 -12 q-4 -6 -8 2" fill="none" {...S} />
+      {/* body */}
+      <ellipse cx="82" cy="70" rx="44" ry="30" fill="#e8b9b8" {...S} />
+      {/* ear */}
+      <path d="M52 46 l-4 -16 l16 9 z" fill="#d9a3a2" {...S} />
+      {/* snout */}
+      <ellipse cx="40" cy="74" rx="10" ry="12" fill="#d9a3a2" {...S} />
+      <circle cx="37" cy="70" r="2" fill={INK} />
+      <circle cx="37" cy="78" r="2" fill={INK} />
+      {/* eye */}
+      <circle cx="56" cy="62" r="3.5" fill={INK} />
+      {/* slot */}
+      <rect x="74" y="42" width="20" height="5" rx="2.5" fill={INK} opacity={0.8} />
+      {/* coin */}
+      <circle cx="84" cy="24" r="11" fill="#d6b874" {...S} />
+      <circle cx="84" cy="24" r="6" fill="none" stroke={INK} strokeWidth={2} opacity={0.35} />
+      {spark(130, 28)}
+      {spark(28, 40, 5, '#86a897')}
+      {spark(140, 92, 4, '#c9908f')}
+    </Frame>
+  )
+}

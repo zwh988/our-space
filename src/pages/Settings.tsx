@@ -90,13 +90,14 @@ export function Settings() {
     const renoPhotos = await embed('renovation-photos', reno.products.flatMap((p) => (p.photo ? [p.photo] : [])))
     const spending = await backend.loadExpenses(membership.household.id)
     const receipts = await embed('receipt-photos', spending.expenses.flatMap((e) => (e.receipt ? [e.receipt] : [])))
+    const budgets = await backend.loadBudgets(membership.household.id)
     const ideaTitles = new Map(dates.data.ideas.map((i) => [i.id, i.title]))
     const placeNames = new Map(food.data.places.map((p) => [p.id, p.name]))
     const taskTitles = new Map(tasks.data.tasks.map((t) => [t.id, t.title]))
     const titles = new Map(c.data.movies.map((m) => [m.id, m.title]))
     const payload = {
       format: 'our-space-export',
-      version: 7, // 4: adds tasks; 5: adds the calendar; 6: adds the renovation; 7: adds expenses
+      version: 8, // 4: adds tasks; 5: adds the calendar; 6: adds the renovation; 7: adds expenses; 8: adds budgets and savings goals
       exportedAt: new Date().toISOString(),
       household: { id: membership.household.id, name: membership.household.name },
       members: membership.members,
@@ -127,6 +128,9 @@ export function Settings() {
       renovation: { ...reno, photos: renoPhotos },
       // otherShareCents: what the person who didn't pay owes the one who did.
       expenses: { ...spending, receipts },
+      // A budget applies from its month until a later one for the same category ('total' = overall; null amount = none).
+      // Goal entries: positive = put in, negative = taken out.
+      budgets,
     }
     if (missing.length) toast.error(`${missing.length} photo(s) couldn’t be included. Check your connection and export again.`)
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
@@ -211,7 +215,7 @@ export function Settings() {
 
         <section className="card">
           <h2>Your data</h2>
-          <p>Download everything as one JSON file: movies and series, watch history, food places and visits, date ideas and the dates you did, tasks, calendar events, the renovation plan, expenses and settle-ups, and both your ratings, reviews and photos.</p>
+          <p>Download everything as one JSON file: movies and series, watch history, food places and visits, date ideas and the dates you did, tasks, calendar events, the renovation plan, expenses and settle-ups, budgets and savings goals, and both your ratings, reviews and photos.</p>
           <p className="muted small">
             {c.data.movies.length} titles · {food.data.places.length} places · last synced {c.lastSynced ? formatDate(c.lastSynced, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'never'}
           </p>

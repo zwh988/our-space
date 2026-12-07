@@ -3,6 +3,16 @@
 _Last updated: 2026-12-07_
 
 ## Latest changes
+- **Budgets** (2026-12-07): Household → Budgets is built, replacing the last Household placeholder. Proposed to the owner and approved; savings goals were added at the owner's request (wedding, renovation, mortgage deposit). **Not live yet:** the owner needs to run `npx supabase db push --remote` (migration `20261207160000_budgets.sql`), then the commit is pushed.
+  - **Monthly:** a budget per Expenses category plus an optional overall total (else the category budgets added up), against the whole household's spending. Set once, repeats monthly; a change applies from the viewed month on and earlier months keep theirs; no carry-over. Overall bar and a bar per category (red when over, a mark for how far through the month), "No budget" list, tap a category to open Expenses filtered to it; one Edit budgets form.
+  - **Goals:** target, optional date, optional already-saved amount, colour, note. Put in / take out with who, date and note. "$N a month to get there by …" and On track / Behind (average per month since set up, in whole dollars). Reached goals move to Reached; archive/restore and delete.
+  - Household has a live Budgets card; Home has a Budgets tile (no card). The Budgets placeholder is gone (`SECTION_MODULES.household` is empty; Memories is the only placeholder left).
+  - Schema: `budgets`, `savings_goals`, `goal_entries` (see ARCHITECTURE → Database). `npm run test:db` runs **213 checks**, all passing (29 new: RLS, one budget per category and month, first-of-month, clearing, upsert, goal checks, entries in the same household and by members, cascade on delete, anon).
+  - Tests: `npm test` runs **99 tests**, all passing (13 new): budget lookup over months, month totals and the summed overall, labels, month elapsed, saving only changed budgets, goal progress, monthly amount and pace, grouping; demo flows: edit a budget (an earlier month keeps the old one), add a goal and put money in for Sam, the Household card.
+  - First-load JS, gzipped (entry chunk + preloads, gzip level 9): **163.2 kB before → 163.8 kB after** (+0.6 kB: backend methods and the Home tile). The Budgets state, page and forms load only under `/household` (`HouseholdScope`). The real build contains no sample budgets or goals (checked).
+  - Export: format version 8 adds `budgets` (budgets, goals, entries; cents).
+  - New illustration: `public/art/illustrations/piggy.png`.
+  - Verified in demo mode at 1280 px, 375 px and 344 px: the Monthly view, editing budgets in the form on a 344 px screen (a new Travel budget appeared), the Goals list, a goal's detail and history, adding money from a phone, the Household card. No horizontal overflow; no console errors after a clean reload.
 - **Expenses** (2026-12-07): Household → Expenses is built. Proposed to the owner and approved with changes: no import (nothing tracked so far) and no link to Renovation (so no Renovation category). Live since 2026-12-07: migration applied by the owner with `npx supabase db push --remote`, and the site is deployed (the live bundle includes Expenses; the sign-in page loads with no console errors). Adding expenses and receipt uploads signed in on the hosted project still need checking on a device.
   - Expenses with who paid, a category, notes and one receipt photo; splits: equally (odd cent to the payer), custom (amount or %), for the other person, not shared. One running balance with Settle up (either direction, prefilled with the balance); settle-ups are listed and can be deleted.
   - History grouped by month with totals and each row's effect on you; filters (category, who paid, shared). By category: a month at a time, Everything or Just my part.
@@ -135,6 +145,7 @@ _Last updated: 2026-12-07_
 - Live realtime between the two partners' own devices. Functional flows were checked by the owner on the hosted project.
 - On real hardware (Fold7, iPad), PWA installation, and iOS safe-area and standalone behaviour.
 - Exact Fold7 CSS viewport widths. The breakpoints assume about 344–412 px folded and about 750–880 px unfolded.
+- Budgets on the hosted project (after the migration): saving budgets (the upsert and the later-month cleanup) and goal entries signed in.
 
 ## Known gaps / ideas
 - First-load JS is 161 kB gzipped (React + router about 75 kB, supabase-js about 60 kB). To go lower: load the Supabase backend with a dynamic import behind the `Backend` interface.

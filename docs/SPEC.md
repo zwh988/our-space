@@ -16,6 +16,7 @@ Revision history
 - v1.6 (2026-12-05) — Calendar module under Plans (shared events with categories, repeats and multi-day spans; tasks' due dates and planned date ideas shown on it). Google/Apple calendar integration deferred to a later improvement.
 - v1.7 (2026-12-07) — Renovation module under Household (rooms with budgets, items, shortlisted options with prices, links and photos, each person's must-haves and nice-to-haves, budget vs. expected vs. spent), with a one-time import from Airtable CSVs.
 - v1.8 (2026-12-07) — Expenses module under Household (who paid, equal / custom / for-the-other / not-shared splits, a running balance with Settle up, fixed categories, a monthly by-category view, one receipt photo). No import and no link to Renovation.
+- v1.9 (2026-12-07) — Budgets module under Household: a monthly budget per Expenses category plus an optional overall total, counting the whole household's spending; and savings goals (wedding, renovation, mortgage deposit…) with money put in and taken out, a monthly amount needed and on-track pace. Replaces the Budgets placeholder.
 
 ---
 
@@ -117,7 +118,19 @@ Works like Movies, with no episode tracking (decided 2026-12-04: only whether yo
 - **History:** grouped by month with each month's total; each row shows its effect on you ("you lent $20", "you owe $26"). Filters: category, who paid, shared or not.
 - **By category:** a month at a time, *Everything* or *Just my part*, a bar per category.
 - **Home** shows a balance card once there are expenses. Amounts use a plain "$" and are stored in whole cents.
-- **Not included (decided 2026-12-07):** importing past spending (none tracked so far), a link to Renovation (kept separate for now; no Renovation category), repeating expenses, several currencies, bank import, reading receipts (OCR), private expenses, budgets.
+- **Not included (decided 2026-12-07):** importing past spending (none tracked so far), a link to Renovation (kept separate for now; no Renovation category), repeating expenses, several currencies, bank import, reading receipts (OCR), private expenses. (Budgets are their own module, below.)
+
+### Budgets (added 2026-12-07)
+
+Two tabs: **Monthly** and **Goals**. The design was agreed with the owner before building; savings goals were added at their request.
+
+- **Monthly budgets:** each Expenses category can have a monthly budget (or none), plus an optional **overall** budget; without one, the overall figure is the category budgets added up.
+- **What counts:** the whole household's spending in that category and month (every expense, whoever paid and however it was split). Settle-ups don't count.
+- **Month to month:** a budget is set once and repeats every month until it's changed. A change applies from the month being viewed onward; earlier months keep the budget they had. Unspent money doesn't carry over.
+- **Monthly view:** a month at a time (‹ ›). An overall bar (spent of budget, "$X left" / "$X over", red when over), then a bar per budgeted category; in the current month a mark on each bar shows how far through the month it is. Categories with spending but no budget are listed under "No budget". Tapping a category opens Expenses filtered to it. **Edit budgets** sets every category in one form.
+- **Savings goals:** a name, a target amount, an optional target date, an optional amount already saved, a colour and a note. Money is **put in** or **taken out** (e.g. a deposit paid) with who, a date and an optional note; saved = already saved + put in − taken out. Each goal shows a bar with "$X of $Y · Z%"; with a target date, "$N a month to get there by June 2028" and **On track** / **Behind**, comparing the average put in per month since the goal was set up. Reached goals move to **Reached**; a goal can be archived (and restored) or deleted. Entries are entered by hand.
+- **Household** has a live Budgets card ("$X of $Y this month · N over · Wedding 35%"); Home has a Budgets tile and no card.
+- **Not included (decided 2026-12-07):** carrying unspent money over, per-person budgets, yearly or weekly budgets, alerts or notifications, custom categories, interest or returns on savings, automatic monthly contributions, splitting a goal by person, bank links, tracking a loan itself (mortgage balance, interest, repayments), and any link to Renovation (kept separate).
 
 ### Future modules: placeholders only
 
@@ -125,7 +138,6 @@ Visible in navigation / module overview with a consistent "planned" treatment an
 
 | Module | Intended functionality |
 |---|---|
-| Budgets | Monthly budgets, spending by category |
 | Memories | Photos, milestones, shared experiences |
 
 ## 3. Users, accounts and permissions
@@ -143,7 +155,7 @@ Conventional app navigation (no virtual-house navigation):
 2. **Watch** — a Movies / Series switch, then Discover · Watchlist · Watched (Finished for series).
 3. **Explore** — Food places and Date ideas (live); future memories.
 4. **Plans** — Tasks and Calendar (live).
-5. **Household** — Renovation and Expenses (live); future budgets, household management.
+5. **Household** — Expenses, Budgets and Renovation (live); future household management.
 
 The home screen must be useful before future modules exist.
 
@@ -199,18 +211,20 @@ Renovation: Rooms (name, budget, order) · Items (room, name, budget, notes, cho
 
 Expenses: Expenses (description, amount, date, who paid, category, split, the other person's share, notes, receipt path) · Settlements (amount, who paid whom, date, note) · receipt photos in a private storage bucket.
 
+Budgets: Budgets (category or overall, the month it starts from, amount or none) · Savings goals (name, target, target date, already saved, colour, note, archived) · Goal entries (goal, amount put in or taken out, who, date, note).
+
 ## 9. Milestones
 
 1. **Foundation** — project, Supabase, auth, household membership and access rules, responsive navigation and visual foundations.
 2. **Movies** — TMDB search, details, watchlist, watched history, ratings and reviews, filters and sorting, random picker.
 3. **Polish** — empty/loading/error states, responsive refinement, two-account sync testing, device testing (Fold7, iPad, desktop), PWA install.
 4. **Series** — done (2026-12-04).
-4b. **Food places** — built (2026-12-04). Date ideas — built (2026-12-04). Tasks — built (2026-12-05). Calendar — built (2026-12-05). Renovation — built (2026-12-07). Expenses — built (2026-12-07).
+4b. **Food places** — built (2026-12-04). Date ideas — built (2026-12-04). Tasks — built (2026-12-05). Calendar — built (2026-12-05). Renovation — built (2026-12-07). Expenses — built (2026-12-07). Budgets and savings goals — built (2026-12-07).
 5. **Expansion** — further modules, wall-display mode, customisation, notifications/integrations.
 
 ## 10. Out of scope for release 1
 
-Series tracking, restaurant database, calendar integration (Google/Apple: still deferred; a subscription feed is the planned first step), budgets, memories/photos, tablet kiosk configuration, achievements/progression, social features — and (per §14) self-hosting and any managed↔self-hosted synchronisation.
+Series tracking, restaurant database, calendar integration (Google/Apple: still deferred; a subscription feed is the planned first step), memories/photos, tablet kiosk configuration, achievements/progression, social features — and (per §14) self-hosting and any managed↔self-hosted synchronisation.
 
 ## 11. Open decisions
 

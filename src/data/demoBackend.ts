@@ -1,4 +1,4 @@
-import type { CalendarData, CalendarEvent, CalendarEventInput, Expense, ExpenseData, ExpenseInput, ProductInput, RenovationData, RenovationItem, RenovationProduct, Collection, DateData, DateIdea, DateRating, FoodData, FoodPlace, FoodRating, Membership, Movie, MovieMeta, Rating, SessionUser, Task, TaskData, WatchedRecord, WatchlistEntry } from '../lib/types'
+import type { BudgetData, GoalEntry, SavingsGoal, SavingsGoalInput, CalendarData, CalendarEvent, CalendarEventInput, Expense, ExpenseData, ExpenseInput, ProductInput, RenovationData, RenovationItem, RenovationProduct, Collection, DateData, DateIdea, DateRating, FoodData, FoodPlace, FoodRating, Membership, Movie, MovieMeta, Rating, SessionUser, Task, TaskData, WatchedRecord, WatchlistEntry } from '../lib/types'
 import type { Backend } from './backend'
 import { DEMO_CATALOGUE, DEMO_SERIES } from './demoCatalogue'
 import { withKind } from '../lib/media'
@@ -421,6 +421,76 @@ const cleanExpense = (e: ExpenseInput): ExpenseInput => ({
   otherShareCents: e.otherShareCents,
   notes: e.notes,
   receipt: e.receipt,
+})
+
+/* ---- Budgets and savings goals ---- */
+
+const BUDGETS_KEY = 'our-space-demo-budgets-v1'
+
+function seedBudgets(): BudgetData {
+  const [a, s] = DEMO_USERS.map((u) => u.id)
+  const today = todayISO()
+  const from = addMonthsISO(`${today.slice(0, 7)}-01`, -2).slice(0, 7)
+  const budget = (category: BudgetData['budgets'][number]['category'], dollars: number) => ({ id: uuid(), category, month: from, amountCents: dollars * 100 })
+  const created = new Date(`${addMonthsISO(today, -6)}T12:00:00Z`).toISOString()
+  const goal = (p: Partial<SavingsGoal> & Pick<SavingsGoal, 'name' | 'targetCents'>): SavingsGoal => ({
+    id: uuid(),
+    targetDate: null,
+    startCents: 0,
+    color: 'sun',
+    note: null,
+    archived: false,
+    addedBy: a,
+    createdAt: created,
+    ...p,
+  })
+  const wedding = goal({ name: 'Wedding', targetCents: 3000000, targetDate: addMonthsISO(today, 18), startCents: 500000, color: 'rose', note: 'Venue deposit due a year before.' })
+  const reno = goal({ name: 'Renovation fund', targetCents: 1500000, color: 'sun' })
+  const home = goal({ name: 'Mortgage deposit', targetCents: 6000000, targetDate: addMonthsISO(today, 36), startCents: 1200000, color: 'sky' })
+  const sofa = goal({ name: 'New sofa', targetCents: 120000, color: 'mint' })
+  const entry = (g: SavingsGoal, dollars: number, person: string, monthsAgo: number, note: string | null = null): GoalEntry => {
+    const on = addDaysISO(addMonthsISO(today, -monthsAgo), -2)
+    return { id: uuid(), goalId: g.id, amountCents: dollars * 100, person, addedOn: on, note, addedBy: person, createdAt: new Date(`${on}T12:00:00Z`).toISOString() }
+  }
+  return {
+    budgets: [budget('total', 2000), budget('groceries', 600), budget('eating_out', 40), budget('home', 400), budget('fun', 200), budget('transport', 150)],
+    goals: [wedding, reno, home, sofa],
+    entries: [
+      ...[5, 4, 3, 2, 1, 0].flatMap((m) => [entry(wedding, 600, a, m), entry(wedding, 600, s, m)]),
+      entry(wedding, -1500, s, 1, 'Photographer deposit'),
+      entry(reno, 2000, a, 3),
+      entry(reno, 1500, s, 1),
+      ...[5, 3, 1].map((m) => entry(home, 2500, m === 3 ? s : a, m)),
+      entry(sofa, 700, a, 4),
+      entry(sofa, 500, s, 2),
+    ],
+  }
+}
+
+function loadBudgetsDb(): BudgetData {
+  try {
+    const raw = localStorage.getItem(BUDGETS_KEY)
+    if (raw) return JSON.parse(raw) as BudgetData
+  } catch {
+    /* fall through to a fresh seed */
+  }
+  const db = seedBudgets()
+  saveBudgetsDb(db)
+  return db
+}
+
+function saveBudgetsDb(db: BudgetData) {
+  localStorage.setItem(BUDGETS_KEY, JSON.stringify(db))
+}
+
+const cleanGoal = (g: SavingsGoalInput): SavingsGoalInput => ({
+  name: g.name,
+  targetCents: g.targetCents,
+  targetDate: g.targetDate,
+  startCents: g.startCents,
+  color: g.color,
+  note: g.note,
+  archived: g.archived,
 })
 
 /* ---- Renovation ---- */
@@ -991,6 +1061,67 @@ export function createDemoBackend(): Backend {
       return () => window.removeEventListener('storage', onStorage)
     },
 
+    async loadBudgets() {
+      await wait()
+      return loadBudgetsDb()
+    },
+
+    async setBudgets(_hid, month, changes) {
+      await wait()
+      const db = loadBudgetsDb()
+      const cats = new Set(changes.map((c) => c.category))
+      db.budgets = db.budgets.filter((b) => !(cats.has(b.category) && b.month >= month))
+      for (const c of changes) db.budgets.push({ id: uuid(), category: c.category, month, amountCents: c.amountCents })
+      saveBudgetsDb(db)
+    },
+
+    async addGoal(_hid, input) {
+      await wait()
+      const db = loadBudgetsDb()
+      const id = uuid()
+      db.goals.push({ ...cleanGoal(input), id, addedBy: me(), createdAt: new Date().toISOString() })
+      saveBudgetsDb(db)
+      return id
+    },
+
+    async updateGoal(goalId, input) {
+      await wait()
+      const db = loadBudgetsDb()
+      const g = db.goals.find((x) => x.id === goalId)
+      if (g) Object.assign(g, cleanGoal(input))
+      saveBudgetsDb(db)
+    },
+
+    async deleteGoal(goalId) {
+      await wait()
+      const db = loadBudgetsDb()
+      db.goals = db.goals.filter((g) => g.id !== goalId)
+      db.entries = db.entries.filter((e) => e.goalId !== goalId)
+      saveBudgetsDb(db)
+    },
+
+    async addGoalEntry(_hid, input) {
+      await wait()
+      const db = loadBudgetsDb()
+      db.entries.push({ goalId: input.goalId, amountCents: input.amountCents, person: input.person, addedOn: input.addedOn, note: input.note, id: uuid(), addedBy: me(), createdAt: new Date().toISOString() })
+      saveBudgetsDb(db)
+    },
+
+    async deleteGoalEntry(entryId) {
+      await wait()
+      const db = loadBudgetsDb()
+      db.entries = db.entries.filter((e) => e.id !== entryId)
+      saveBudgetsDb(db)
+    },
+
+    subscribeBudgets(_hid, onChange) {
+      const onStorage = (e: StorageEvent) => {
+        if (e.key === BUDGETS_KEY) onChange()
+      }
+      window.addEventListener('storage', onStorage)
+      return () => window.removeEventListener('storage', onStorage)
+    },
+
     async loadRenovation() {
       await wait()
       return loadRenovationDb()
@@ -1159,4 +1290,5 @@ export function resetDemo() {
   localStorage.removeItem(CALENDAR_KEY)
   localStorage.removeItem(RENOVATION_KEY)
   localStorage.removeItem(EXPENSES_KEY)
+  localStorage.removeItem(BUDGETS_KEY)
 }

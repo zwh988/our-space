@@ -384,3 +384,60 @@ export interface ExpenseData {
   expenses: Expense[]
   settlements: Settlement[]
 }
+
+/* ---------------------------------------------------------------------------
+ * Budgets and savings goals
+ * ------------------------------------------------------------------------- */
+
+/** An Expenses category, or 'total' for the overall monthly budget. */
+export type BudgetCategory = ExpenseCategory | 'total'
+
+/** "From this month on, this category's budget is X" (null clears it). Amounts are whole cents. */
+export interface Budget {
+  id: string
+  category: BudgetCategory
+  /** "2026-12" */
+  month: string
+  amountCents: number | null
+}
+
+export type GoalColor = 'sun' | 'mint' | 'sky' | 'rose' | 'lilac' | 'peach'
+
+export interface SavingsGoalInput {
+  name: string
+  targetCents: number
+  targetDate: string | null
+  /** Already saved when the goal was set up. */
+  startCents: number
+  color: GoalColor
+  note: string | null
+  archived: boolean
+}
+
+export interface SavingsGoal extends SavingsGoalInput {
+  id: string
+  addedBy: string | null
+  createdAt: string
+}
+
+export interface GoalEntryInput {
+  goalId: string
+  /** Positive: put in. Negative: taken out. */
+  amountCents: number
+  /** Who put it in (or took it out). */
+  person: string
+  addedOn: string
+  note: string | null
+}
+
+export interface GoalEntry extends GoalEntryInput {
+  id: string
+  addedBy: string | null
+  createdAt: string
+}
+
+export interface BudgetData {
+  budgets: Budget[]
+  goals: SavingsGoal[]
+  entries: GoalEntry[]
+}

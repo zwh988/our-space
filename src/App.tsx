@@ -30,6 +30,7 @@ const CalendarPage = lazy(() => import('./pages/Calendar').then((m) => ({ defaul
 const HouseholdScope = lazy(() => import('./pages/HouseholdScope').then((m) => ({ default: m.HouseholdScope })))
 const RenovationPage = lazy(() => import('./pages/Renovation').then((m) => ({ default: m.RenovationPage })))
 const ExpensesPage = lazy(() => import('./pages/Expenses').then((m) => ({ default: m.ExpensesPage })))
+const BudgetsPage = lazy(() => import('./pages/Budgets').then((m) => ({ default: m.BudgetsPage })))
 const Settings = lazy(() => import('./pages/Settings').then((m) => ({ default: m.Settings })))
 
 function Gate() {
@@ -79,11 +80,12 @@ function Gate() {
               <Route path="open" element={<TaskList key="open" tab="open" />} />
               <Route path="done" element={<TaskList key="done" tab="done" />} />
             </Route>
-            {/* Renovation and expenses data load only in this part of the app, so they add nothing to the first load. */}
+            {/* Renovation, expenses and budgets data load only in this part of the app, so they add nothing to the first load. */}
             <Route element={<HouseholdScope />}>
               <Route path="household" element={<SectionPage section="household" />} />
               <Route path="household/renovation" element={<RenovationPage />} />
               <Route path="household/expenses" element={<ExpensesPage />} />
+              <Route path="household/budgets" element={<BudgetsPage />} />
             </Route>
             <Route path="settings" element={<Settings />} />
             <Route path="*" element={<Navigate to="/" replace />} />

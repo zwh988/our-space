@@ -44,6 +44,7 @@ These are shown in empty lists, errors and page headers, at about 160×120 on sc
 | `calendar.png` | 480×360 | Calendar header, empty Upcoming list, the top of every event's detail |
 | `renovation.png` | 480×360 | Renovation header, empty state, the top of every item's detail |
 | `receipt.png` | 480×360 | Expenses header and empty state |
+| `piggy.png` | 480×360 | Budgets header and empty states |
 | `clapper.png` | 360×300 | Watch page header (top right) |
 
 Leave some empty space around the drawing. The current art keeps a soft shadow ellipse at the bottom; that's optional.

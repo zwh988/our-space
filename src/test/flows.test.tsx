@@ -277,6 +277,64 @@ describe('demo flows', () => {
     expect(view.getByText('your part')).toBeInTheDocument()
   })
 
+  it('changes a monthly budget and shows spending against it', async () => {
+    const month = todayISO().slice(0, 7)
+    const user = await openAs(`#/household/budgets?month=${month}`)
+    const view = within(await screen.findByRole('region', { name: /^budget for/i }, SLOW))
+    expect(await view.findByRole('img', { name: /^overall: .* of \$2,000$/i }, SLOW)).toBeInTheDocument()
+    expect(view.getByRole('img', { name: /^groceries: .* of \$600$/i })).toBeInTheDocument()
+
+    await user.click(view.getByRole('button', { name: 'Edit budgets' }))
+    const edit = await dialog(/^monthly budgets$/i)
+    expect(edit.getByLabelText('Groceries')).toHaveValue('600')
+    await user.clear(edit.getByLabelText('Groceries'))
+    await user.type(edit.getByLabelText('Groceries'), '750')
+    await user.type(edit.getByLabelText('Health'), 'abc')
+    expect(edit.getByRole('button', { name: 'Save budgets' })).toBeDisabled()
+    await user.clear(edit.getByLabelText('Health'))
+    await user.type(edit.getByLabelText('Health'), '80')
+    await user.click(edit.getByRole('button', { name: 'Save budgets' }))
+    expect(await view.findByRole('img', { name: /^groceries: .* of \$750$/i }, SLOW)).toBeInTheDocument()
+    expect(view.getByRole('img', { name: /^health: .* of \$80$/i })).toBeInTheDocument()
+
+    // The earlier month keeps the budget it had.
+    await user.click(view.getByRole('button', { name: 'Previous month' }))
+    expect(await view.findByRole('img', { name: /^groceries: .* of \$600$/i }, SLOW)).toBeInTheDocument()
+  })
+
+  it('adds a savings goal and puts money in', async () => {
+    const user = await openAs('#/household/budgets?view=goals')
+    const goals = within(await screen.findByRole('region', { name: 'Savings goals' }, SLOW))
+    expect(await goals.findByRole('button', { name: /wedding/i }, SLOW)).toBeInTheDocument()
+    expect(goals.getByText('Reached')).toBeInTheDocument()
+
+    await user.click(goals.getByRole('button', { name: 'New goal' }))
+    const add = await dialog(/^new savings goal$/i)
+    await user.type(add.getByLabelText('Name'), 'Honeymoon')
+    await user.type(add.getByLabelText('Target'), '5000')
+    await user.type(add.getByLabelText('Already saved (optional)'), '500')
+    await user.click(add.getByRole('button', { name: 'Add goal' }))
+    const card = await goals.findByRole('button', { name: /honeymoon/i }, SLOW)
+    expect(within(card).getByText('$4,500 to go')).toBeInTheDocument()
+
+    await user.click(card)
+    const detail = await dialog(/^honeymoon$/i)
+    await user.click(detail.getByRole('button', { name: 'Add money' }))
+    const put = await dialog(/^add to honeymoon$/i)
+    await user.click(put.getByRole('radio', { name: 'Sam' }))
+    await user.type(put.getByLabelText('Amount'), '1500')
+    await user.click(put.getByRole('button', { name: 'Add' }))
+    expect(await detail.findByText('+$1,500', {}, SLOW)).toBeInTheDocument()
+    expect(detail.getByText('$2,000')).toBeInTheDocument()
+    expect(detail.getByText(/Sam/)).toBeInTheDocument()
+  })
+
+  it('shows budgets on the Household page', async () => {
+    await openAs('#/household')
+    const card = await screen.findByRole('link', { name: /^budgets monthly budgets/i }, SLOW)
+    expect(await within(card).findByText(/this month/, {}, SLOW)).toBeInTheDocument()
+  })
+
   it('imports rooms, items and options from Airtable CSVs', async () => {
     const user = await openAs('#/household/renovation')
     await user.click(await screen.findByRole('button', { name: 'Import from Airtable' }, SLOW))

@@ -27,6 +27,8 @@ export const ChecklistArt = ({ label = 'A clipboard checklist' }: { label?: stri
 
 export const ReceiptArt = ({ label = 'A receipt and a coin' }: { label?: string }) => <Art file="receipt" label={label} />
 
+export const PiggyArt = ({ label = 'A piggy bank with a coin' }: { label?: string }) => <Art file="piggy" label={label} />
+
 export const RenovationArt = ({ label = 'A paint roller by a little house' }: { label?: string }) => <Art file="renovation" label={label} />
 
 export const JarArt = ({ label = 'A jar of date ideas' }: { label?: string }) => <Art file="jar" label={label} />
