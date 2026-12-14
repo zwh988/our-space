@@ -1,12 +1,14 @@
 # Project state
 
-_Last updated: 2026-12-07_
+_Last updated: 2026-12-14_
 
 ## Latest changes
+- **Smart home placeholder** (2026-12-14): a planned "Smart home" module under Household (floor plan of the new home with smart devices placed in rooms), added to SPEC §2 future modules and §10 out of scope. It shows as a placeholder card on Household and a "Planned" tile on Home; no tables. To be designed after the move.
+- **Device checks passed** (2026-12-14, by the owner): on the Fold7 and iPad, PWA install, sign-in as both partners, live realtime between the two devices, saving budgets and goal entries, and ticking/undoing Tasks on the hosted project.
 - **Budgets** (2026-12-07): Household → Budgets is built, replacing the last Household placeholder. Proposed to the owner and approved; savings goals were added at the owner's request (wedding, renovation, mortgage deposit). Live since 2026-12-07: migration `20261207160000_budgets.sql` applied by the owner with `npx supabase db push --remote`, and the site is deployed (the live bundle `index-B7_hZakL.js` includes the Budgets chunk; the sign-in page loads with no console errors). Saving budgets and goal entries signed in on the hosted project still needs checking on a device.
   - **Monthly:** a budget per Expenses category plus an optional overall total (else the category budgets added up), against the whole household's spending. Set once, repeats monthly; a change applies from the viewed month on and earlier months keep theirs; no carry-over. Overall bar and a bar per category (red when over, a mark for how far through the month), "No budget" list, tap a category to open Expenses filtered to it; one Edit budgets form.
   - **Goals:** target, optional date, optional already-saved amount, colour, note. Put in / take out with who, date and note. "$N a month to get there by …" and On track / Behind (average per month since set up, in whole dollars). Reached goals move to Reached; archive/restore and delete.
-  - Household has a live Budgets card; Home has a Budgets tile (no card). The Budgets placeholder is gone (`SECTION_MODULES.household` is empty; Memories is the only placeholder left).
+  - Household has a live Budgets card; Home has a Budgets tile (no card). The Budgets placeholder is gone (`SECTION_MODULES.household` is empty; Memories was then the only placeholder left).
   - Schema: `budgets`, `savings_goals`, `goal_entries` (see ARCHITECTURE → Database). `npm run test:db` runs **213 checks**, all passing (29 new: RLS, one budget per category and month, first-of-month, clearing, upsert, goal checks, entries in the same household and by members, cascade on delete, anon).
   - Tests: `npm test` runs **99 tests**, all passing (13 new): budget lookup over months, month totals and the summed overall, labels, month elapsed, saving only changed budgets, goal progress, monthly amount and pace, grouping; demo flows: edit a budget (an earlier month keeps the old one), add a goal and put money in for Sam, the Household card.
   - First-load JS, gzipped (entry chunk + preloads, gzip level 9): **163.2 kB before → 163.8 kB after** (+0.6 kB: backend methods and the Home tile). The Budgets state, page and forms load only under `/household` (`HouseholdScope`). The real build contains no sample budgets or goals (checked).
@@ -124,7 +126,7 @@ _Last updated: 2026-12-07_
   - Home: greeting, stats, picker, "waiting for your rating", recent rows, module overview;
   - Movies: Discover (trending, search, load more), Watchlist (grid or list, sort, filters by genre / who added / length, random picker), Watched (grouped by month, sort by date / title / either person's tier, tier filter, "needs my rating");
   - movie detail: add/remove, mark watched with a date, watched again, edit or delete viewings, both ratings with only your own editable;
-  - placeholder pages for Plans and Household, and for Memories under Explore;
+  - placeholder pages for Plans and Household, and for Memories under Explore (Smart home added under Household on 2026-12-14);
   - Settings: profile and avatar, invite code, tier legend, JSON export, TMDB attribution, sign out.
 - **Assets:**
   - logo and app icons (`npm run icons`);
@@ -142,14 +144,9 @@ _Last updated: 2026-12-07_
 
 ## Not yet verified
 - Keep-alive: the first manual run on GitHub succeeded (2026-12-04). The daily schedule takes over from here.
-- Live realtime between the two partners' own devices. Functional flows were checked by the owner on the hosted project.
-- On real hardware (Fold7, iPad), PWA installation, and iOS safe-area and standalone behaviour.
-- Exact Fold7 CSS viewport widths. The breakpoints assume about 344–412 px folded and about 750–880 px unfolded.
-- Budgets on the hosted project (after the migration): saving budgets (the upsert and the later-month cleanup) and goal entries signed in.
 
 ## Known gaps / ideas
 - First-load JS is 161 kB gzipped (React + router about 75 kB, supabase-js about 60 kB). To go lower: load the Supabase backend with a dynamic import behind the `Backend` interface.
 - `npm audit` reports moderate advisories in `glob`/`minimatch`, pulled in by dev tooling only; not in the shipped app.
 - Open spec decisions (SPEC §11): manual movie-entry fallback, notifications (Tasks and Calendar reminders depend on this), final branding.
-- Tasks: ticking and undoing (the `complete_task` / `undo_task_completion` RPCs) haven't been tried signed in on the hosted project yet.
 - Calendar: Google/Apple integration deferred (see Latest changes → Calendar for the planned approach). No reminders for events until notifications are settled.

@@ -139,6 +139,7 @@ Visible in navigation / module overview with a consistent "planned" treatment an
 | Module | Intended functionality |
 |---|---|
 | Memories | Photos, milestones, shared experiences |
+| Smart home (added 2026-12-14) | Under Household. A floor-plan layout of the new home once moved in, with smart-home devices placed in their rooms and their status at a glance. Integration (e.g. Home Assistant) to be decided when it is built. |
 
 ## 3. Users, accounts and permissions
 
@@ -224,7 +225,7 @@ Budgets: Budgets (category or overall, the month it starts from, amount or none)
 
 ## 10. Out of scope for release 1
 
-Series tracking, restaurant database, calendar integration (Google/Apple: still deferred; a subscription feed is the planned first step), memories/photos, tablet kiosk configuration, achievements/progression, social features — and (per §14) self-hosting and any managed↔self-hosted synchronisation.
+Series tracking, restaurant database, smart-home floor plan and device integration, calendar integration (Google/Apple: still deferred; a subscription feed is the planned first step), memories/photos, tablet kiosk configuration, achievements/progression, social features — and (per §14) self-hosting and any managed↔self-hosted synchronisation.
 
 ## 11. Open decisions
 
