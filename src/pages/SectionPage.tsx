@@ -12,6 +12,8 @@ import { todayISO } from '../lib/format'
 // Only shown inside the household routes, which mount the renovation, expenses and budgets providers (App.tsx).
 const RenovationCard = lazy(() => import('./Renovation').then((m) => ({ default: m.RenovationCard })))
 const ExpensesCard = lazy(() => import('./Expenses').then((m) => ({ default: m.ExpensesCard })))
+// Only shown inside the explore routes, which mount the memories provider (App.tsx).
+const MemoriesCard = lazy(() => import('./Memories').then((m) => ({ default: m.MemoriesCard })))
 const BudgetsCard = lazy(() => import('./Budgets').then((m) => ({ default: m.BudgetsCard })))
 
 const COPY = {
@@ -73,6 +75,9 @@ export function SectionPage({ section }: { section: keyof typeof SECTION_MODULES
               </p>
             </div>
           </Link>
+          <Suspense fallback={null}>
+            <MemoriesCard />
+          </Suspense>
           </>
         )}
         {section === 'plans' && (

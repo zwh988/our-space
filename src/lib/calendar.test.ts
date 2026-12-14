@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dayHeading, eventRepeatLabel, eventsByDay, monthGrid, nextOccurrence, occurrencesBetween, shiftMonth, timeLabel } from './calendar'
+import { dayHeading, eventRepeatLabel, eventsByDay, monthGrid, nextOccurrence, occurrencesBetween, reminderLabel, shiftMonth, timeLabel } from './calendar'
 import type { CalendarEvent } from './types'
 
 const ev = (p: Partial<CalendarEvent>): CalendarEvent => ({
@@ -17,6 +17,7 @@ const ev = (p: Partial<CalendarEvent>): CalendarEvent => ({
   repeatEvery: 1,
   repeatUntil: null,
   dateIdeaId: null,
+  reminderMinutes: 60,
   addedBy: null,
   createdAt: '2026-12-01T00:00:00Z',
   ...p,
@@ -102,5 +103,15 @@ describe('labels', () => {
     expect(dayHeading('2027-01-14', '2027-01-14')).toBe('Today')
     expect(dayHeading('2027-01-15', '2027-01-14')).toBe('Tomorrow')
     expect(dayHeading('2027-01-13', '2027-01-14')).toBe('Yesterday')
+  })
+})
+
+describe('reminderLabel', () => {
+  it('describes timed and all-day reminders', () => {
+    expect(reminderLabel({ reminderMinutes: 60, startTime: '19:00' })).toBe('1 hour before')
+    expect(reminderLabel({ reminderMinutes: 0, startTime: '19:00' })).toBe('When it starts')
+    expect(reminderLabel({ reminderMinutes: 1440, startTime: null })).toBe('The morning before')
+    expect(reminderLabel({ reminderMinutes: 60, startTime: null })).toBe('The morning of')
+    expect(reminderLabel({ reminderMinutes: null, startTime: '19:00' })).toBeNull()
   })
 })

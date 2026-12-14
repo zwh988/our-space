@@ -13,6 +13,8 @@ export const GOOGLE_PLACES = ['on', 'true', '1'].includes(((env.VITE_GOOGLE_PLAC
 /** Google Places proxy endpoint. Defaults to the `places` edge function on the configured Supabase instance. */
 export const PLACES_PROXY_URL =
   (env.VITE_PLACES_PROXY_URL as string | undefined)?.trim() || (SUPABASE_URL ? `${SUPABASE_URL.replace(/\/$/, '')}/functions/v1/places` : '')
+/** Web Push public key (VAPID). Empty = notifications can't be turned on (Settings says so). */
+export const VAPID_PUBLIC_KEY = (env.VITE_VAPID_PUBLIC_KEY as string | undefined)?.trim() || ''
 export const TMDB_DIRECT_TOKEN = (env.VITE_TMDB_READ_TOKEN as string | undefined)?.trim() || ''
 
 /**

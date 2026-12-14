@@ -1,6 +1,6 @@
 import { lazy, Suspense, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowRight, Bookmark, CalendarDays, CheckSquare, Dices, Eye, Film, Hammer, Heart as HeartIcon, PiggyBank, Search, Star, Tv, UtensilsCrossed, Wallet } from 'lucide-react'
+import { ArrowRight, Bookmark, CalendarDays, CheckSquare, Dices, Eye, Film, Hammer, Heart as HeartIcon, Images, PiggyBank, Search, Star, Tv, UtensilsCrossed, Wallet } from 'lucide-react'
 import type { Movie } from '../lib/types'
 import { useCollection } from '../state/Collection'
 import { useFood } from '../state/Food'
@@ -19,6 +19,7 @@ import { compareWatchedDesc, formatDate } from '../lib/format'
 // The "To do" card loads after the first screen, so tasks add almost nothing to the first download.
 const ToDoCard = lazy(() => import('../components/ToDoCard').then((m) => ({ default: m.ToDoCard })))
 const BalanceHomeCard = lazy(() => import('./Expenses').then((m) => ({ default: m.BalanceHomeCard })))
+const OnThisDayHomeCard = lazy(() => import('./Memories').then((m) => ({ default: m.OnThisDayHomeCard })))
 const ComingUpCard = lazy(() => import('../components/ComingUpCard').then((m) => ({ default: m.ComingUpCard })))
 
 function greeting() {
@@ -145,6 +146,7 @@ export function Home() {
           <ComingUpCard />
           <ToDoCard />
           <BalanceHomeCard />
+          <OnThisDayHomeCard />
         </Suspense>
 
         <section className="card tonight">
@@ -264,6 +266,15 @@ export function Home() {
               </span>
               <span>
                 <strong>Date ideas</strong>
+                <small>Ready</small>
+              </span>
+            </Link>
+            <Link to="/explore/memories" className="module-tile live">
+              <span className="module-icon" style={{ background: 'var(--sun-soft)' }}>
+                <Images size={20} aria-hidden />
+              </span>
+              <span>
+                <strong>Memories</strong>
                 <small>Ready</small>
               </span>
             </Link>

@@ -473,8 +473,12 @@
     "backend": "postgres"
   },
 
-  // Edge functions. `tmdb` and `places` require a signed-in user's JWT.
+  // Edge functions. `tmdb` and `places` require a signed-in user's JWT. `notify` is called by the
+  // database (pg_net) and checks its own shared secret (NOTIFY_SECRET) instead.
   "functions": {
+    "notify": {
+      "verify_jwt": false
+    },
     "tmdb": {
       "verify_jwt": true
     },

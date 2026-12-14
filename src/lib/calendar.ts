@@ -132,3 +132,11 @@ export function nextOccurrence(event: CalendarEvent, today: string): Occurrence 
   const ahead = occurrencesBetween(event, today, addDaysISO(today, 366 * event.repeatEvery + 31))
   return ahead[0] ?? null
 }
+
+/** "1 hour before", "The morning before"… or null when there's no reminder. Mirrors queue_event_reminders. */
+export function reminderLabel(e: Pick<CalendarEvent, 'reminderMinutes' | 'startTime'>): string | null {
+  const m = e.reminderMinutes
+  if (m === null || m === undefined) return null
+  if (!e.startTime) return m === 1440 ? 'The morning before' : 'The morning of'
+  return m === 0 ? 'When it starts' : m === 15 ? '15 minutes before' : m === 60 ? '1 hour before' : '1 day before'
+}

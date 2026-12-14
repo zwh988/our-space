@@ -1,5 +1,6 @@
-import type { BudgetData, GoalEntry, SavingsGoal, SavingsGoalInput, CalendarData, CalendarEvent, CalendarEventInput, Expense, ExpenseData, ExpenseInput, ProductInput, RenovationData, RenovationItem, RenovationProduct, Collection, DateData, DateIdea, DateRating, FoodData, FoodPlace, FoodRating, Membership, Movie, MovieMeta, Rating, SessionUser, Task, TaskData, WatchedRecord, WatchlistEntry } from '../lib/types'
+import type { BudgetData, GoalEntry, SavingsGoal, SavingsGoalInput, CalendarData, CalendarEvent, CalendarEventInput, Expense, ExpenseData, ExpenseInput, ProductInput, RenovationData, RenovationItem, RenovationProduct, Collection, DateData, DateIdea, DateRating, FoodData, FoodPlace, FoodRating, Membership, Memory, MemoryData, MemoryInput, Movie, MovieMeta, NotificationPrefs, Rating, SessionUser, Task, TaskData, WatchedRecord, WatchlistEntry } from '../lib/types'
 import type { Backend } from './backend'
+import { DEFAULT_NOTIFICATION_PREFS } from '../lib/types'
 import { DEMO_CATALOGUE, DEMO_SERIES } from './demoCatalogue'
 import { withKind } from '../lib/media'
 import { todayISO } from '../lib/format'
@@ -326,6 +327,7 @@ function seedCalendar(): CalendarData {
     repeatEvery: 1,
     repeatUntil: null,
     dateIdeaId: null,
+    reminderMinutes: 60,
     addedBy: by,
     createdAt: daysAgo(10),
     ...p,
@@ -347,7 +349,12 @@ function seedCalendar(): CalendarData {
 function loadCalendarDb(): CalendarData {
   try {
     const raw = localStorage.getItem(CALENDAR_KEY)
-    if (raw) return JSON.parse(raw) as CalendarData
+    // Events saved before reminders existed remind an hour before, like the database default.
+    if (raw) {
+      const db = JSON.parse(raw) as CalendarData
+      for (const e of db.events) if (e.reminderMinutes === undefined) e.reminderMinutes = 60
+      return db
+    }
   } catch {
     /* fall through to a fresh seed */
   }
@@ -359,6 +366,56 @@ function loadCalendarDb(): CalendarData {
 function saveCalendarDb(db: CalendarData) {
   localStorage.setItem(CALENDAR_KEY, JSON.stringify(db))
 }
+
+/* ---- Memories ---- */
+
+const MEMORIES_KEY = 'our-space-demo-memories-v1'
+
+function seedMemories(): MemoryData {
+  const [a, s] = DEMO_USERS.map((u) => u.id)
+  const today = todayISO()
+  const yearsAgo = (n: number, days = 0) => addDaysISO(addMonthsISO(today, -12 * n), days)
+  const movie = load().movies.find((m) => m.kind === 'movie')
+  const idea = loadDatesDb().ideas[0]
+  const memory = (p: Partial<Memory> & Pick<Memory, 'title'>, by: string): Memory => ({
+    id: uuid(),
+    happenedOn: null,
+    note: null,
+    photos: [],
+    milestone: false,
+    link: null,
+    addedBy: by,
+    createdAt: daysAgo(30),
+    ...p,
+  })
+  return {
+    memories: [
+      memory({ title: 'Moved in together', happenedOn: yearsAgo(1), milestone: true, note: 'Boxes everywhere, pizza on the floor.' }, a),
+      memory({ title: 'First date', happenedOn: yearsAgo(3, -40), milestone: true, note: 'Coffee that turned into dinner.' }, s),
+      memory({ title: 'Movie night', happenedOn: dateAgo(20), link: movie ? { kind: 'movie', id: movie.id } : null }, s),
+      memory({ title: idea ? `Date: ${idea.title}` : 'A date', happenedOn: dateAgo(55), link: idea ? { kind: 'date', id: idea.id } : null }, a),
+      memory({ title: 'That rainy weekend', note: 'We never wrote down when.' }, a),
+    ],
+  }
+}
+
+function loadMemoriesDb(): MemoryData {
+  try {
+    const raw = localStorage.getItem(MEMORIES_KEY)
+    if (raw) return JSON.parse(raw) as MemoryData
+  } catch {
+    /* fall through to a fresh seed */
+  }
+  const db = seedMemories()
+  saveMemoriesDb(db)
+  return db
+}
+
+function saveMemoriesDb(db: MemoryData) {
+  localStorage.setItem(MEMORIES_KEY, JSON.stringify(db))
+}
+
+const cleanMemory = (m: MemoryInput): MemoryInput => ({ ...m, milestone: m.milestone && !!m.happenedOn })
 
 /* ---- Expenses ---- */
 
@@ -426,6 +483,7 @@ const cleanExpense = (e: ExpenseInput): ExpenseInput => ({
 /* ---- Budgets and savings goals ---- */
 
 const BUDGETS_KEY = 'our-space-demo-budgets-v1'
+const NOTIFY_KEY = 'our-space-demo-notify-v1'
 
 function seedBudgets(): BudgetData {
   const [a, s] = DEMO_USERS.map((u) => u.id)
@@ -1267,6 +1325,71 @@ export function createDemoBackend(): Backend {
       /* inline photos disappear with the rating */
     },
 
+    async loadMemories() {
+      await wait()
+      return loadMemoriesDb()
+    },
+
+    async addMemory(_hid, input) {
+      await wait()
+      const db = loadMemoriesDb()
+      const m: Memory = { ...cleanMemory(input), id: uuid(), addedBy: me(), createdAt: new Date().toISOString() }
+      db.memories.push(m)
+      saveMemoriesDb(db)
+      return m.id
+    },
+
+    async updateMemory(memoryId, input) {
+      await wait()
+      const db = loadMemoriesDb()
+      const m = db.memories.find((x) => x.id === memoryId)
+      if (m) Object.assign(m, cleanMemory(input))
+      saveMemoriesDb(db)
+    },
+
+    async deleteMemory(memoryId) {
+      await wait()
+      const db = loadMemoriesDb()
+      db.memories = db.memories.filter((m) => m.id !== memoryId)
+      saveMemoriesDb(db)
+    },
+
+    subscribeMemories(_hid, onChange) {
+      const onStorage = (e: StorageEvent) => {
+        if (e.key === MEMORIES_KEY) onChange()
+      }
+      window.addEventListener('storage', onStorage)
+      return () => window.removeEventListener('storage', onStorage)
+    },
+
+    // Notifications need the hosted backend; the demo only keeps the preferences.
+    async loadNotificationPrefs() {
+      try {
+        const raw = localStorage.getItem(NOTIFY_KEY)
+        if (raw) return { ...DEFAULT_NOTIFICATION_PREFS, ...(JSON.parse(raw) as Partial<NotificationPrefs>) }
+      } catch {
+        /* defaults */
+      }
+      return { ...DEFAULT_NOTIFICATION_PREFS }
+    },
+
+    async saveNotificationPrefs(p) {
+      await wait()
+      localStorage.setItem(NOTIFY_KEY, JSON.stringify(p))
+    },
+
+    async savePushSubscription() {
+      throw new Error('Notifications need the hosted app (not the demo).')
+    },
+
+    async deletePushSubscription() {
+      /* nothing stored */
+    },
+
+    async sendTestNotification() {
+      throw new Error('Notifications need the hosted app (not the demo).')
+    },
+
     async authHeaders() {
       return {}
     },
@@ -1291,4 +1414,6 @@ export function resetDemo() {
   localStorage.removeItem(RENOVATION_KEY)
   localStorage.removeItem(EXPENSES_KEY)
   localStorage.removeItem(BUDGETS_KEY)
+  localStorage.removeItem(NOTIFY_KEY)
+  localStorage.removeItem(MEMORIES_KEY)
 }

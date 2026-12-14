@@ -323,3 +323,33 @@ export function PiggyArt({ label = 'A piggy bank with a coin' }: { label?: strin
     </Frame>
   )
 }
+
+export function AlbumArt({ label = 'Two instant photos and a heart' }: { label?: string }) {
+  return (
+    <Frame label={label}>
+      {/* back photo, tilted left */}
+      <g transform="rotate(-10 62 62)">
+        <rect x="30" y="22" width="56" height="66" rx="3" fill="#fbf8f2" {...S} />
+        <rect x="37" y="29" width="42" height="40" fill="#b9cfc4" {...S} strokeWidth={2} />
+        <path d="M37 69 l12 -14 l9 9 l7 -6 l14 11 z" fill="#86a897" {...S} strokeWidth={2} />
+        <circle cx="70" cy="40" r="5" fill="#d6b874" {...S} strokeWidth={2} />
+      </g>
+      {/* front photo, tilted right */}
+      <g transform="rotate(8 100 64)">
+        <rect x="72" y="28" width="56" height="66" rx="3" fill="#fbf8f2" {...S} />
+        <rect x="79" y="35" width="42" height="40" fill="#e8c9c8" {...S} strokeWidth={2} />
+        {/* two little figures */}
+        <circle cx="93" cy="52" r="6" fill="#fbf8f2" {...S} strokeWidth={2} />
+        <circle cx="107" cy="52" r="6" fill="#fbf8f2" {...S} strokeWidth={2} />
+        <path d="M84 75 q9 -16 18 0 q9 -16 18 0" fill="#c9908f" {...S} strokeWidth={2} />
+        <path d="M86 84 h28" stroke={INK} strokeWidth={2} strokeLinecap="round" opacity={0.35} />
+      </g>
+      {/* tape */}
+      <rect x="88" y="20" width="26" height="9" rx="2" fill="#d6b874" opacity={0.7} transform="rotate(8 101 24)" />
+      {/* heart */}
+      <path d="M128 92 c-8 -6 -14 -10 -14 -16 a6 6 0 0 1 14 -2 a6 6 0 0 1 14 2 c0 6 -6 10 -14 16 z" fill="#c9908f" {...S} />
+      {spark(22, 30)}
+      {spark(140, 22, 5, '#86a897')}
+    </Frame>
+  )
+}

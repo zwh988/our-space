@@ -1,5 +1,5 @@
 import { DEMO_MODE } from '../lib/config'
-import type { BudgetCategory, BudgetData, GoalEntryInput, SavingsGoalInput, CalendarData, CalendarEventInput, ExpenseData, ExpenseInput, SettlementInput, ItemInput, ProductInput, RenovationBatch, RenovationData, RoomInput, Collection, DateData, DateIdeaInput, FoodData, FoodPlaceInput, Membership, MovieMeta, PhotoBucket, SessionUser, TaskData, TaskInput, Tier } from '../lib/types'
+import type { BudgetCategory, BudgetData, GoalEntryInput, SavingsGoalInput, CalendarData, CalendarEventInput, ExpenseData, ExpenseInput, SettlementInput, ItemInput, ProductInput, RenovationBatch, RenovationData, RoomInput, Collection, DateData, DateIdeaInput, FoodData, FoodPlaceInput, Membership, MemoryData, MemoryInput, MovieMeta, NotificationPrefs, PhotoBucket, PushSubscriptionInput, SessionUser, TaskData, TaskInput, Tier } from '../lib/types'
 import { createDemoBackend } from './demoBackend'
 import { createSupabaseBackend } from './supabaseBackend'
 
@@ -121,11 +121,27 @@ export interface Backend {
   deleteGoalEntry(entryId: string): Promise<void>
   subscribeBudgets(householdId: string, onChange: () => void): () => void
 
+  loadMemories(householdId: string): Promise<MemoryData>
+  /** Returns the new memory's id. */
+  addMemory(householdId: string, input: MemoryInput): Promise<string>
+  updateMemory(memoryId: string, input: MemoryInput): Promise<void>
+  deleteMemory(memoryId: string): Promise<void>
+  subscribeMemories(householdId: string, onChange: () => void): () => void
+
   /** Stores one (already compressed) photo of mine; returns its storage path. */
   uploadPhoto(bucket: PhotoBucket, householdId: string, photo: Blob): Promise<string>
   /** A URL the browser can show for a stored photo (short-lived for private storage). */
   photoUrl(bucket: PhotoBucket, path: string): Promise<string>
   deletePhotos(bucket: PhotoBucket, paths: string[]): Promise<void>
+
+  /** My notification preferences (defaults when I've never saved any). */
+  loadNotificationPrefs(): Promise<NotificationPrefs>
+  saveNotificationPrefs(prefs: NotificationPrefs): Promise<void>
+  /** Stores this device's push subscription for me (replacing anyone else's for the same device). */
+  savePushSubscription(sub: PushSubscriptionInput): Promise<void>
+  deletePushSubscription(endpoint: string): Promise<void>
+  /** Queues a test notification to my devices. */
+  sendTestNotification(): Promise<void>
 
   /** Headers that authenticate the signed-in user to our own server endpoints (e.g. the TMDB proxy). */
   authHeaders(): Promise<Record<string, string>>

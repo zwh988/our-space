@@ -18,6 +18,7 @@ import { displayLogin } from '../lib/login'
 import { TIERS } from '../lib/tiers'
 import { TierBadge } from '../components/TierBadge'
 import { ConfirmDialog } from '../components/Dialog'
+import { NotificationSettings } from '../components/NotificationSettings'
 
 export function Settings() {
   const { me, partner, membership, user, refreshMembership, signOut } = useSession()
@@ -32,6 +33,7 @@ export function Settings() {
   const [busy, setBusy] = useState(false)
   const [confirmReset, setConfirmReset] = useState(false)
   const [exporting, setExporting] = useState(false)
+  const [withPhotos, setWithPhotos] = useState(true)
 
   // When my saved profile changes (here or on another device), show it.
   const [shownMe, setShownMe] = useState(me)
@@ -74,6 +76,7 @@ export function Settings() {
     const missing: string[] = []
     const embed = async (bucket: PhotoBucket, paths: string[]) => {
       const out: Record<string, string> = {}
+      if (!withPhotos) return out // "Include photos" off: only the paths stay (in each record)
       for (const path of paths) {
         try {
           out[path] = await toDataUrl(await backend.photoUrl(bucket, path))
@@ -91,13 +94,16 @@ export function Settings() {
     const spending = await backend.loadExpenses(membership.household.id)
     const receipts = await embed('receipt-photos', spending.expenses.flatMap((e) => (e.receipt ? [e.receipt] : [])))
     const budgets = await backend.loadBudgets(membership.household.id)
+    const memories = await backend.loadMemories(membership.household.id)
+    const memoryPhotos = await embed('memory-photos', memories.memories.flatMap((m) => m.photos))
     const ideaTitles = new Map(dates.data.ideas.map((i) => [i.id, i.title]))
     const placeNames = new Map(food.data.places.map((p) => [p.id, p.name]))
     const taskTitles = new Map(tasks.data.tasks.map((t) => [t.id, t.title]))
     const titles = new Map(c.data.movies.map((m) => [m.id, m.title]))
     const payload = {
       format: 'our-space-export',
-      version: 8, // 4: adds tasks; 5: adds the calendar; 6: adds the renovation; 7: adds expenses; 8: adds budgets and savings goals
+      version: 9, // 4: adds tasks; 5: adds the calendar; 6: adds the renovation; 7: adds expenses; 8: adds budgets and savings goals; 9: adds memories, event reminders and the photos option
+      photosIncluded: withPhotos,
       exportedAt: new Date().toISOString(),
       household: { id: membership.household.id, name: membership.household.name },
       members: membership.members,
@@ -131,6 +137,8 @@ export function Settings() {
       // A budget applies from its month until a later one for the same category ('total' = overall; null amount = none).
       // Goal entries: positive = put in, negative = taken out.
       budgets,
+      // link: the one movie (movies[].id), food place, date idea or calendar event a memory goes with.
+      memories: { ...memories, photos: memoryPhotos },
     }
     if (missing.length) toast.error(`${missing.length} photo(s) couldn’t be included. Check your connection and export again.`)
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
@@ -198,6 +206,8 @@ export function Settings() {
           )}
         </section>
 
+        <NotificationSettings />
+
         <section className="card">
           <h2>Rating tiers</h2>
           <p className="muted small">Tiers are about how much you personally enjoyed a movie — not a score.</p>
@@ -215,7 +225,11 @@ export function Settings() {
 
         <section className="card">
           <h2>Your data</h2>
-          <p>Download everything as one JSON file: movies and series, watch history, food places and visits, date ideas and the dates you did, tasks, calendar events, the renovation plan, expenses and settle-ups, budgets and savings goals, and both your ratings, reviews and photos.</p>
+          <p>Download everything as one JSON file: movies and series, watch history, food places and visits, date ideas and the dates you did, tasks, calendar events, the renovation plan, expenses and settle-ups, budgets and savings goals, memories, and both your ratings, reviews and photos.</p>
+          <label className="check">
+            <input type="checkbox" checked={withPhotos} onChange={(e) => setWithPhotos(e.target.checked)} />
+            <span>Include photos (a much bigger file)</span>
+          </label>
           <p className="muted small">
             {c.data.movies.length} titles · {food.data.places.length} places · last synced {c.lastSynced ? formatDate(c.lastSynced, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'never'}
           </p>

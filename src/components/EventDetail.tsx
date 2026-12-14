@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, CalendarDays, Clock, Heart, MapPin, Pencil, Repeat, Trash2, X } from 'lucide-react'
+import { ArrowLeft, Bell, CalendarDays, Clock, Heart, MapPin, Pencil, Repeat, Trash2, X } from 'lucide-react'
 import type { CalendarEvent } from '../lib/types'
-import { categoryOf, dateRangeLabel, eventRepeatLabel, nextOccurrence, timeLabel } from '../lib/calendar'
+import { categoryOf, dateRangeLabel, eventRepeatLabel, nextOccurrence, reminderLabel, timeLabel } from '../lib/calendar'
 import { formatDate, todayISO } from '../lib/format'
 import { useCalendar } from '../state/Calendar'
 import { useDates } from '../state/Dates'
@@ -124,6 +124,14 @@ function EventBody({ event, onGone }: { event: CalendarEvent; onGone(): void }) 
             <dt>Repeats</dt>
             <dd>
               <Repeat size={16} aria-hidden /> {eventRepeatLabel(event)}, from {formatDate(event.startsOn)}
+            </dd>
+          </>
+        )}
+        {reminderLabel(event) && (
+          <>
+            <dt>Reminder</dt>
+            <dd>
+              <Bell size={16} aria-hidden /> {reminderLabel(event)}
             </dd>
           </>
         )}

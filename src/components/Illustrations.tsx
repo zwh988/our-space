@@ -31,6 +31,8 @@ export const PiggyArt = ({ label = 'A piggy bank with a coin' }: { label?: strin
 
 export const RenovationArt = ({ label = 'A paint roller by a little house' }: { label?: string }) => <Art file="renovation" label={label} />
 
+export const AlbumArt = ({ label = 'Two instant photos and a heart' }: { label?: string }) => <Art file="album" label={label} />
+
 export const JarArt = ({ label = 'A jar of date ideas' }: { label?: string }) => <Art file="jar" label={label} />
 
 /** Loading: three bouncing kernels (CSS animation, not an image). */

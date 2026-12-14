@@ -3,7 +3,13 @@
 _Last updated: 2026-12-14_
 
 ## Latest changes
-- **Smart home placeholder** (2026-12-14): a planned "Smart home" module under Household (floor plan of the new home with smart devices placed in rooms), added to SPEC §2 future modules and §10 out of scope. It shows as a placeholder card on Household and a "Planned" tile on Home; no tables. To be designed after the move.
+- **Notifications** (2026-12-14): Web Push, proposed to the owner and approved (SPEC §2 Notifications; ARCHITECTURE → Notifications for how it works and the one-time setup). Settings → Notifications: turn on per device, send a test, choose kinds (tasks each morning, calendar reminders, partner activity, milestone anniversaries), morning time, quiet hours (partner activity only). Events have a Reminder field (default 1 hour before; all-day: the morning of / before), also shown in the event detail.
+  - Migration `20261214120000_notifications.sql`: `push_subscriptions`, `notification_prefs`, `notification_outbox`, `calendar_events.reminder_minutes`, queue functions, activity triggers, `run_notifications()` scheduled with pg_cron every minute, `kick_notify()` via pg_net (both skipped where the extensions are missing). Edge Function `supabase/functions/notify` (Web Push via `npm:web-push`). `npm run vapid` makes the keys. `public/push-sw.js` holds the service worker's push handlers.
+  - **Not live yet:** needs the migration pushed, the function deployed with its secrets, `private.settings` filled in and `VITE_VAPID_PUBLIC_KEY` set (ARCHITECTURE → Notifications, steps 1–6). The `notify` function and real delivery haven't been run anywhere yet (no Deno here); the SQL side is tested.
+- **Memories** (2026-12-14): Explore → Memories replaces the last original placeholder, proposed to the owner and approved (SPEC §2 Memories). Timeline / Photos / Milestones views, memory detail (photos, note, "goes with" link, milestone, "N years ago today"), add/edit form with up to 10 photos, Home "On this day" card and Memories tile, Explore card, new `album.png` illustration. Export is format 9 with memories and an "Include photos" option.
+  - Migration `20261214140000_memories.sql`: `memories`, private `memory-photos` bucket, `notification_prefs.anniversaries`, `queue_anniversaries()` (added to `run_notifications()`).
+  - `npm run test:db` runs **284 checks**, all passing (71 new: subscriptions and prefs RLS, internal functions closed to signed-in users (the test database now mimics Supabase's default function grants), task/event/anniversary queueing at Singapore times, repeats incl. fortnightly and month-end, activity and quiet hours, claiming, memories RLS, links, photos, storage). `npm test` runs 108 (new: memories helpers, reminder labels, three Memories flows). Checked in the demo build at desktop and 375 px: timeline, detail, milestones, Settings → Notifications, the event Reminder field; no console errors or overflow.
+- **Smart home placeholder** (2026-12-14, now the only placeholder): a planned "Smart home" module under Household (floor plan of the new home with smart devices placed in rooms), added to SPEC §2 future modules and §10 out of scope. It shows as a placeholder card on Household and a "Planned" tile on Home; no tables. To be designed after the move.
 - **Device checks passed** (2026-12-14, by the owner): on the Fold7 and iPad, PWA install, sign-in as both partners, live realtime between the two devices, saving budgets and goal entries, and ticking/undoing Tasks on the hosted project.
 - **Budgets** (2026-12-07): Household → Budgets is built, replacing the last Household placeholder. Proposed to the owner and approved; savings goals were added at the owner's request (wedding, renovation, mortgage deposit). Live since 2026-12-07: migration `20261207160000_budgets.sql` applied by the owner with `npx supabase db push --remote`, and the site is deployed (the live bundle `index-B7_hZakL.js` includes the Budgets chunk; the sign-in page loads with no console errors). Saving budgets and goal entries signed in on the hosted project still needs checking on a device.
   - **Monthly:** a budget per Expenses category plus an optional overall total (else the category budgets added up), against the whole household's spending. Set once, repeats monthly; a change applies from the viewed month on and earlier months keep theirs; no carry-over. Overall bar and a bar per category (red when over, a mark for how far through the month), "No budget" list, tap a category to open Expenses filtered to it; one Edit budgets form.
@@ -126,7 +132,7 @@ _Last updated: 2026-12-14_
   - Home: greeting, stats, picker, "waiting for your rating", recent rows, module overview;
   - Movies: Discover (trending, search, load more), Watchlist (grid or list, sort, filters by genre / who added / length, random picker), Watched (grouped by month, sort by date / title / either person's tier, tier filter, "needs my rating");
   - movie detail: add/remove, mark watched with a date, watched again, edit or delete viewings, both ratings with only your own editable;
-  - placeholder pages for Plans and Household, and for Memories under Explore (Smart home added under Household on 2026-12-14);
+  - placeholder pages for Plans and Household, and for Memories under Explore (Memories built and Smart home placeholder added on 2026-12-14);
   - Settings: profile and avatar, invite code, tier legend, JSON export, TMDB attribution, sign out.
 - **Assets:**
   - logo and app icons (`npm run icons`);
@@ -144,9 +150,11 @@ _Last updated: 2026-12-14_
 
 ## Not yet verified
 - Keep-alive: the first manual run on GitHub succeeded (2026-12-04). The daily schedule takes over from here.
+- Notifications end to end: after the setup steps, a test notification on the Fold7 and on the installed iPad app, a calendar reminder, the morning task message and a partner update.
+- Memories on the hosted project: uploading photos to `memory-photos` and seeing the partner's photos.
 
 ## Known gaps / ideas
-- First-load JS is 161 kB gzipped (React + router about 75 kB, supabase-js about 60 kB). To go lower: load the Supabase backend with a dynamic import behind the `Backend` interface.
+- First-load JS is 167 kB gzipped (was 161; the new backend methods are part of the backend object) (React + router about 75 kB, supabase-js about 60 kB). To go lower: load the Supabase backend with a dynamic import behind the `Backend` interface.
 - `npm audit` reports moderate advisories in `glob`/`minimatch`, pulled in by dev tooling only; not in the shipped app.
-- Open spec decisions (SPEC §11): manual movie-entry fallback, notifications (Tasks and Calendar reminders depend on this), final branding.
+- Open spec decisions (SPEC §11): manual movie-entry fallback, final branding.
 - Calendar: Google/Apple integration deferred (see Latest changes → Calendar for the planned approach). No reminders for events until notifications are settled.

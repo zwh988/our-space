@@ -131,7 +131,7 @@ export interface FoodData {
 }
 
 /** Private Storage buckets for people's own photos. */
-export type PhotoBucket = 'food-photos' | 'date-photos' | 'renovation-photos' | 'receipt-photos'
+export type PhotoBucket = 'food-photos' | 'date-photos' | 'renovation-photos' | 'receipt-photos' | 'memory-photos'
 
 /* ---------------------------------------------------------------------------
  * Date ideas
@@ -249,7 +249,11 @@ export interface CalendarEventInput {
   repeatUntil: string | null
   /** The date idea this plans ("Plan it" on an idea). */
   dateIdeaId: string | null
+  /** Minutes before the start to send a reminder (all day: 1440 = the morning before, else the morning of); null = none. */
+  reminderMinutes: EventReminder | null
 }
+
+export type EventReminder = 0 | 15 | 60 | 1440
 
 export interface CalendarEvent extends CalendarEventInput {
   id: string
@@ -440,4 +444,74 @@ export interface BudgetData {
   budgets: Budget[]
   goals: SavingsGoal[]
   entries: GoalEntry[]
+}
+
+/* ---------------------------------------------------------------------------
+ * Notifications
+ * ------------------------------------------------------------------------- */
+
+export interface NotificationPrefs {
+  tasks: boolean
+  events: boolean
+  activity: boolean
+  /** Milestone anniversaries ("3 years ago today"). */
+  anniversaries: boolean
+  /** "08:30": when the morning task message (and all-day reminders) arrive. */
+  morningTime: string
+  /** Quiet hours for partner activity, "22:00"–"08:00"; both null = none. */
+  quietStart: string | null
+  quietEnd: string | null
+  /** IANA time zone, e.g. "Asia/Singapore". */
+  timeZone: string
+}
+
+export interface PushSubscriptionInput {
+  endpoint: string
+  p256dh: string
+  auth: string
+  device: string
+}
+
+export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = {
+  tasks: true,
+  events: true,
+  activity: false,
+  anniversaries: true,
+  morningTime: '08:30',
+  quietStart: '22:00',
+  quietEnd: '08:00',
+  timeZone: 'UTC',
+}
+
+/* ---------------------------------------------------------------------------
+ * Memories
+ * ------------------------------------------------------------------------- */
+
+export type MemoryLinkKind = 'movie' | 'food' | 'date' | 'event'
+
+/** The one thing in the app a memory points at (a movie or series, food place, date idea or event). */
+export interface MemoryLink {
+  kind: MemoryLinkKind
+  id: string
+}
+
+export interface MemoryInput {
+  title: string
+  /** null = date not recorded (milestones always have one). */
+  happenedOn: string | null
+  note: string | null
+  /** Paths in the `memory-photos` bucket, up to 10. */
+  photos: string[]
+  milestone: boolean
+  link: MemoryLink | null
+}
+
+export interface Memory extends MemoryInput {
+  id: string
+  addedBy: string | null
+  createdAt: string
+}
+
+export interface MemoryData {
+  memories: Memory[]
 }

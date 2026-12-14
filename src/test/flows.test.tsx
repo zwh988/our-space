@@ -359,4 +359,34 @@ describe('demo flows', () => {
     expect(detail.getByText('$49 over budget')).toBeInTheDocument()
     expect(detail.getByText('Weatherproof')).toBeInTheDocument()
   })
+
+  it('adds a milestone memory and shows it on the timeline and milestones', async () => {
+    const user = await openAs('#/explore/memories')
+    await user.click(await screen.findByRole('button', { name: /add a memory/i }, SLOW))
+    const d = await dialog(/^add a memory$/i)
+    await user.type(d.getByLabelText('Title'), 'Got engaged')
+    await user.click(d.getByRole('checkbox', { name: /milestone/i }))
+    await user.click(d.getByRole('button', { name: 'Add memory' }))
+
+    const detail = within(await screen.findByRole('complementary', { name: 'Memory details' }, SLOW))
+    expect(await detail.findByRole('heading', { name: 'Got engaged' }, SLOW)).toBeInTheDocument()
+    expect(detail.getByText('Milestone')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /got engaged/i })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /^milestones/i }))
+    expect(await screen.findByRole('button', { name: /got engaged/i }, SLOW)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /moved in together/i })).toBeInTheDocument()
+  })
+
+  it('shows memories from this day on Home', async () => {
+    await openAs('#/')
+    const card = within((await screen.findByRole('heading', { name: 'On this day' }, SLOW)).closest('section')!)
+    expect(card.getByRole('link', { name: /a year ago today.*moved in together/i })).toBeInTheDocument()
+  })
+
+  it('shows the Memories card on Explore', async () => {
+    await openAs('#/explore')
+    const card = await screen.findByRole('link', { name: /memories/i }, SLOW)
+    await waitFor(() => expect(card).toHaveTextContent('5 memories · 2 milestones'), SLOW)
+  })
 })

@@ -86,7 +86,7 @@ Works like Movies, with no episode tracking (decided 2026-12-04: only whether yo
 - **Open / Done:** a one-off task moves to Done when ticked; Reopen moves it back. A tick can be undone straight away from the toast, and a repeating task's latest tick can be undone from its detail (the due date goes back).
 - **Lists:** Open is grouped into Overdue, Today, Next 7 days, Later and No due date; Done is grouped by the month it was done. Filters: who it's for (anyone, mine incl. either of us, partner's, either of us only), repeating or one-off, added by; on Done, done by. Sorts: due date, recently added, title (Done: recently done, title).
 - **Home:** a "To do" card with my and either-of-us tasks that are overdue or due in the next 7 days, tickable from there.
-- **Not included (decided 2026-12-05):** reminders and notifications (§11), times of day, subtasks/checklists, lists or categories, priority, attachments, private tasks, calendar sync.
+- **Not included (decided 2026-12-05):** reminders (added 2026-12-14: the morning message under Notifications), times of day, subtasks/checklists, lists or categories, priority, attachments, private tasks, calendar sync.
 
 ### Calendar (added 2026-12-05)
 
@@ -96,7 +96,7 @@ Works like Movies, with no episode tracking (decided 2026-12-04: only whether yo
 - **Views:** Month (a grid starting on Monday, with the chosen day's agenda beside it when there's room, below it otherwise) and Upcoming (the next 60 days, by day). Filters: who it's for, category, and a toggle to show tasks' due dates (on by default; open tasks can be ticked from the calendar).
 - **Date ideas:** "Plan it" from an idea creates an event linked to it. Once a planned day has passed, the idea asks "Did you do it?" and "We did it" marks it done on that date.
 - **Home:** a "Coming up" card with the next 7 days' events.
-- **Not included (decided 2026-12-05):** reminders and notifications (§11), time zones, per-occurrence edits, invitations, private events. **Google/Apple calendar integration is a later improvement:** first a read-only subscription (ICS) feed that Google and Apple calendars can subscribe to; possibly importing an external calendar from a pasted secret ICS link after that; no OAuth or two-way sync.
+- **Not included (decided 2026-12-05):** reminders (added 2026-12-14: per event, under Notifications), time zones, per-occurrence edits, invitations, private events. **Google/Apple calendar integration is a later improvement:** first a read-only subscription (ICS) feed that Google and Apple calendars can subscribe to; possibly importing an external calendar from a pasted secret ICS link after that; no OAuth or two-way sync.
 
 ### Renovation (added 2026-12-07)
 
@@ -132,13 +132,36 @@ Two tabs: **Monthly** and **Goals**. The design was agreed with the owner before
 - **Household** has a live Budgets card ("$X of $Y this month · N over · Wedding 35%"); Home has a Budgets tile and no card.
 - **Not included (decided 2026-12-07):** carrying unspent money over, per-person budgets, yearly or weekly budgets, alerts or notifications, custom categories, interest or returns on savings, automatic monthly contributions, splitting a goal by person, bank links, tracking a loan itself (mortgage balance, interest, repayments), and any link to Renovation (kept separate).
 
+### Notifications (added 2026-12-14)
+
+Web Push to the devices where each person turns them on (Settings → Notifications). Works on Android Chrome (Fold7) and, on iPad/iPhone, only from the app added to the Home Screen (iOS 16.4+). Proposed to the owner and approved.
+
+- **Tasks:** one morning message (default 08:30, each person picks the time) listing tasks due today and overdue that are for them or for either of us. Nothing is sent on a day with none.
+- **Calendar:** a reminder per event, set on the event: none, when it starts, 15 minutes, 1 hour (the default, also for existing events) or 1 day before. All-day events remind at the morning time, on the day or the day before. Repeating events remind for every occurrence. Events for one person remind only that person.
+- **Partner activity (off by default):** the other person rated a movie, series, food place or date, added to the watchlist, added an expense or settled up. Three or more waiting are sent as one summary.
+- **Milestone anniversaries:** "3 years ago today" for milestone memories, at the morning time (on by default).
+- **Quiet hours** (default 22:00–08:00, can be turned off) hold partner activity until they end. Reminders and the morning message ignore them, since their time was chosen.
+- Times are in the device's time zone, saved with the preferences. Tapping a notification opens the matching page.
+- **Not included (decided 2026-12-14):** email or SMS, per-task reminder times, snoozing, notification history in the app.
+
+### Memories (added 2026-12-14)
+
+Under Explore. Proposed to the owner and approved.
+
+- **A memory:** a title, a date (or "don't remember"), an optional note, up to 10 photos and who added it. Either of us can edit or delete any memory.
+- **Goes with (optional):** one thing already in the app: a movie or series, a food place, a date idea or a calendar event, shown as a link. Deleting that thing keeps the memory.
+- **Milestones:** any dated memory can be starred as a milestone (first date, moving in…). Each year on its date it shows on Home and, with notifications on, sends "N years ago today". 29 February milestones are remembered on 28 February in other years.
+- **Views:** Timeline (by year, newest first, undated last), Photos (every photo, tap to open its memory) and Milestones (oldest first, "3 years ago").
+- **Home:** an "On this day" card (only when something happened on this date in an earlier year) and a Memories tile. Explore has a live Memories card.
+- **Photos** are private, shrunk to at most 1600 px with location data removed, like review photos. The export can include or leave out photos.
+- **Not included (decided 2026-12-14):** albums, captions per photo, videos, comments or reactions, automatic memories from other modules, sharing outside the household.
+
 ### Future modules: placeholders only
 
 Visible in navigation / module overview with a consistent "planned" treatment and a short description; no half-built database tables.
 
 | Module | Intended functionality |
 |---|---|
-| Memories | Photos, milestones, shared experiences |
 | Smart home (added 2026-12-14) | Under Household. A floor-plan layout of the new home once moved in, with smart-home devices placed in their rooms and their status at a glance. Integration (e.g. Home Assistant) to be decided when it is built. |
 
 ## 3. Users, accounts and permissions
@@ -220,16 +243,16 @@ Budgets: Budgets (category or overall, the month it starts from, amount or none)
 2. **Movies** — TMDB search, details, watchlist, watched history, ratings and reviews, filters and sorting, random picker.
 3. **Polish** — empty/loading/error states, responsive refinement, two-account sync testing, device testing (Fold7, iPad, desktop), PWA install.
 4. **Series** — done (2026-12-04).
-4b. **Food places** — built (2026-12-04). Date ideas — built (2026-12-04). Tasks — built (2026-12-05). Calendar — built (2026-12-05). Renovation — built (2026-12-07). Expenses — built (2026-12-07). Budgets and savings goals — built (2026-12-07).
+4b. **Food places** — built (2026-12-04). Date ideas — built (2026-12-04). Tasks — built (2026-12-05). Calendar — built (2026-12-05). Renovation — built (2026-12-07). Expenses — built (2026-12-07). Budgets and savings goals — built (2026-12-07). Notifications and Memories — built (2026-12-14).
 5. **Expansion** — further modules, wall-display mode, customisation, notifications/integrations.
 
 ## 10. Out of scope for release 1
 
-Series tracking, restaurant database, smart-home floor plan and device integration, calendar integration (Google/Apple: still deferred; a subscription feed is the planned first step), memories/photos, tablet kiosk configuration, achievements/progression, social features — and (per §14) self-hosting and any managed↔self-hosted synchronisation.
+Series tracking, restaurant database, smart-home floor plan and device integration, calendar integration (Google/Apple: still deferred; a subscription feed is the planned first step), tablet kiosk configuration, achievements/progression, social features — and (per §14) self-hosting and any managed↔self-hosted synchronisation.
 
 ## 11. Open decisions
 
-Final name and branding · exact palette and typography (currently a neutral warm-grey palette; colourful accents may return later) · detailed filters/sorting · multiple watched dates (supported, date optional) · review media (movies: text only; food places: text + up to 4 photos) · notifications (Tasks and Calendar have no reminders until this is settled) · TMDB attribution placement · manual movie-entry fallback (schema leaves room for it).
+Final name and branding · exact palette and typography (currently a neutral warm-grey palette; colourful accents may return later) · detailed filters/sorting · multiple watched dates (supported, date optional) · review media (movies: text only; food places: text + up to 4 photos) · notifications (settled 2026-12-14: Web Push, see §2 Notifications) · TMDB attribution placement · manual movie-entry fallback (schema leaves room for it).
 
 ## 12. Release-1 success criteria
 

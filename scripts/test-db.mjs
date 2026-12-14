@@ -13,6 +13,9 @@ await db.exec(`
   create table auth.users (id uuid primary key);
   create role authenticated nologin;
   create role anon nologin;
+  create role service_role nologin;
+  -- Like Supabase: new functions in public are executable by the API roles unless a migration revokes it.
+  alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
   create function auth.uid() returns uuid language sql stable as
     $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
   grant usage on schema auth to authenticated, anon;
@@ -558,6 +561,181 @@ ok('A deletes the goal', r.rows.length === 1, r.error)
 r = await as(A, `select count(*)::int n from goal_entries`)
 ok('Its entries went with it', r.rows[0]?.n === 0, r.error)
 
+// --- notifications
+r = await as(A, `select save_push_subscription('https://push.example/a1', 'key', 'auth', 'Fold7')`)
+ok('A saves a push subscription', !r.error, r.error)
+r = await as(B, `select save_push_subscription('https://push.example/a1', 'key', 'auth', 'Fold7')`)
+ok('B signing in on the same device takes over its subscription', !r.error, r.error)
+r = await as(A, `select count(*)::int n from push_subscriptions`)
+ok("A no longer has (or sees) that device's subscription", r.rows[0]?.n === 0, r.error)
+r = await as(B, `select user_id from push_subscriptions`)
+ok('B sees only own subscription', r.rows.length === 1 && r.rows[0].user_id === B, r.error)
+r = await as(A, `insert into push_subscriptions (user_id, endpoint, p256dh, auth) values ($1, 'https://push.example/x', 'k', 'a')`, [A])
+ok('Subscriptions are only saved through the function', !!r.error, r.error)
+r = await as(A, `insert into notification_prefs (user_id, time_zone) values ($1, 'Mars/Olympus')`, [A])
+ok('Unknown time zone is rejected', /time zone/.test(r.error ?? ''), r.error)
+r = await as(A, `insert into notification_prefs (user_id, time_zone, activity) values ($1, 'Asia/Singapore', true) returning *`, [A])
+ok('A saves own preferences', r.rows.length === 1, r.error)
+r = await as(B, `insert into notification_prefs (user_id, time_zone, activity) values ($1, 'Asia/Singapore', true) returning *`, [B])
+ok('B saves own preferences', r.rows.length === 1, r.error)
+r = await as(B, `insert into notification_prefs (user_id, time_zone) values ($1, 'UTC')`, [C])
+ok("B cannot write C's preferences", !!r.error, r.error)
+r = await as(B, `select user_id from notification_prefs`)
+ok('B reads only own preferences', r.rows.length === 1 && r.rows[0].user_id === B, r.error)
+r = await as(A, `select * from notification_outbox`)
+ok('Signed-in users cannot read the outbox', !!r.error, r.error)
+r = await as(A, `select queue_task_reminders()`)
+ok('Signed-in users cannot run the queue functions', !!r.error, r.error)
+for (const fn of ['queue_event_reminders()', 'run_notifications()', 'kick_notify()', 'claim_notifications(1)', 'queue_activity($1, $1, $2, $2, $2)']) {
+  r = await as(A, `select ${fn}`, fn.includes('$') ? [A, 'x'] : [])
+  ok(`Signed-in users cannot call ${fn.split('(')[0]}`, /permission denied/.test(r.error ?? ''), r.error)
+}
+
+// Tasks: A's morning message (Singapore, 08:30) on 2027-03-10.
+await db.exec(`delete from tasks; delete from calendar_events; delete from notification_outbox;`)
+await db.query(`insert into tasks (household_id, title, due_on, for_user) values
+  ($1, 'Bins', '2027-03-10', null), ($1, 'Water plants', '2027-03-08', $2), ($1, 'B only', '2027-03-10', $3), ($1, 'Later', '2027-03-11', null)`, [hid, A, B])
+const outbox = async (who, kind) => (await db.query(`select * from notification_outbox where user_id = $1 and kind = $2 order by id`, [who, kind])).rows
+await db.query(`select queue_task_reminders('2027-03-10 00:20+00')`) // 08:20 in Singapore
+ok('No task message before the morning time', (await outbox(A, 'tasks')).length === 0)
+await db.query(`select queue_task_reminders('2027-03-10 00:31+00')`) // 08:31
+let rows = await outbox(A, 'tasks')
+ok('Task message at the morning time', rows.length === 1 && rows[0].title === '1 task due today · 1 overdue', JSON.stringify(rows.map((x) => x.title)))
+ok('It lists the tasks for A or either of us', rows[0]?.body === 'Water plants, Bins', rows[0]?.body)
+await db.query(`select queue_task_reminders('2027-03-10 00:45+00')`)
+ok('Only one task message a day', (await outbox(A, 'tasks')).length === 1)
+await db.query(`select queue_task_reminders('2027-03-10 04:00+00')`) // 12:00
+ok('B (who also has tasks) gets one too, but not after the 2-hour window', (await outbox(B, 'tasks')).length === 1)
+await db.exec(`delete from notification_outbox`)
+await db.query(`select queue_task_reminders('2027-03-10 04:00+00')`)
+ok('Nothing is sent long after the morning time', (await outbox(A, 'tasks')).length === 0)
+
+// Calendar reminders.
+await db.query(`insert into calendar_events (household_id, title, starts_on, start_time, reminder_minutes, location) values ($1, 'Dinner', '2027-03-10', '19:00', 60, 'Odette')`, [hid])
+await db.query(`insert into calendar_events (household_id, title, starts_on, reminder_minutes) values ($1, 'Anniversary', '2026-03-11', 1440)`, [hid])
+await db.query(`update calendar_events set repeat_unit = 'year' where title = 'Anniversary'`)
+await db.query(`insert into calendar_events (household_id, title, starts_on, start_time, repeat_unit, repeat_every, reminder_minutes, for_user) values ($1, 'Gym', '2027-02-24', '07:00', 'week', 2, 15, $2)`, [hid, B])
+await db.query(`insert into calendar_events (household_id, title, starts_on, start_time, reminder_minutes) values ($1, 'Quiet', '2027-03-10', '19:00', null)`, [hid])
+await db.query(`insert into calendar_events (household_id, title, starts_on, repeat_unit, reminder_minutes) values ($1, 'Rent', '2027-01-31', 'month', 0)`, [hid])
+await db.query(`select queue_event_reminders('2027-03-10 10:50+00')`) // 18:50 SGT
+ok('A reminder more than 15 minutes late is dropped', (await outbox(A, 'event')).length === 0)
+await db.query(`select queue_event_reminders('2027-03-10 10:01+00')`) // 18:01 SGT
+rows = await outbox(A, 'event')
+ok('Reminder an hour before a timed event', rows.length === 1 && rows[0].body === 'In an hour, at 19:00 · Odette', JSON.stringify(rows.map((x) => x.body)))
+await db.query(`select queue_event_reminders('2027-03-10 10:05+00')`)
+ok('A reminder is sent once', (await outbox(A, 'event')).length === 1)
+ok('Events without a reminder are skipped', !(await outbox(A, 'event')).some((x) => x.title === 'Quiet'))
+await db.exec(`delete from notification_outbox`)
+await db.query(`select queue_event_reminders('2027-03-10 00:35+00')`) // 08:35 SGT on the 10th
+rows = await outbox(A, 'event')
+ok('Yearly all-day event: reminder the morning before', rows.some((x) => x.title === 'Anniversary' && x.body === 'Tomorrow, all day'), JSON.stringify(rows.map((x) => x.title)))
+await db.query(`select queue_event_reminders('2027-03-09 22:46+00')`) // 06:46 SGT on the 10th
+rows = await outbox(B, 'event')
+ok("Fortnightly event for B reminds B 15 minutes before", rows.some((x) => x.title === 'Gym' && x.body === 'In 15 minutes, at 07:00'), JSON.stringify(rows.map((x) => x.title)))
+ok('…and not A', !(await outbox(A, 'event')).some((x) => x.title === 'Gym'))
+await db.exec(`delete from notification_outbox`)
+await db.query(`select queue_event_reminders('2027-03-02 22:46+00')`) // the off week
+ok('Fortnightly event skips the week in between', !(await outbox(B, 'event')).some((x) => x.title === 'Gym'))
+await db.query(`select queue_event_reminders('2027-02-28 00:35+00')`) // 28 Feb, 08:35 SGT
+ok('Monthly event on the 31st falls on the last day of February', (await outbox(A, 'event')).some((x) => x.title === 'Rent' && x.body === 'Today, all day'))
+r = await db.query(`select count(*)::int n from calendar_events where reminder_minutes = 60 and title = 'Dinner'`)
+ok('Events remind an hour before by default', r.rows[0].n === 1)
+r = await as(A, `update calendar_events set reminder_minutes = 30 where title = 'Dinner' returning id`)
+ok('Only the offered reminder times are allowed', !!r.error, r.error)
+
+// Partner activity (both have it on).
+await db.exec(`delete from notification_outbox`)
+r = await as(B, `insert into expenses (household_id, description, amount_cents, spent_on, paid_by, split, other_share_cents, added_by) values ($1, 'Groceries', 4250, '2027-03-10', $2, 'equal', 2125, $2)`, [hid, B])
+ok('B adds an expense', !r.error, r.error)
+rows = await outbox(A, 'activity')
+ok('A is told about it, with the amount', rows.length === 1 && rows[0].title === 'Sam added an expense: Groceries' && rows[0].body === '$42.50', JSON.stringify(rows[0]))
+ok('B is not told about their own change', (await outbox(B, 'activity')).length === 0)
+await db.exec(`update notification_prefs set activity = false where user_id = '${A}'`)
+r = await as(B, `insert into settlements (household_id, amount_cents, paid_by, paid_to, settled_on, added_by) values ($1, 2100, $2, $3, '2027-03-10', $2)`, [hid, B, A])
+ok('Nothing queued when activity is off', !r.error && (await outbox(A, 'activity')).length === 1, r.error)
+r = await db.query(`select after_quiet_hours(np, '2027-03-10 15:00+00')::text v from notification_prefs np where user_id = $1`, [A]) // 23:00 SGT
+ok('Quiet hours hold activity until they end', r.rows[0].v === '2027-03-11 00:00:00+00', r.rows[0].v)
+r = await db.query(`select after_quiet_hours(np, '2027-03-10 05:00+00')::text v from notification_prefs np where user_id = $1`, [A])
+ok('Outside quiet hours it goes now', r.rows[0].v === '2027-03-10 05:00:00+00', r.rows[0].v)
+
+// Test notification and sending.
+r = await as(A, `select send_test_notification()`)
+ok('A sends a test notification (no pg_net here: just queued)', !r.error && (await outbox(A, 'test')).length === 1, r.error)
+await db.exec(`set role service_role`)
+try {
+  const claimed = (await db.query(`select * from claim_notifications(10)`)).rows
+  ok('The service role claims due notifications', claimed.length >= 2 && claimed.every((x) => x.attempts === 1))
+  const again = (await db.query(`select * from claim_notifications(10)`)).rows
+  ok('Claimed ones are not claimed twice', again.length === 0)
+} catch (e) {
+  ok('The service role claims due notifications', false, e.message)
+}
+await db.exec('reset role')
+r = await as(A, `select * from claim_notifications(10)`)
+ok('Signed-in users cannot claim notifications', /permission denied/.test(r.error ?? ''), r.error)
+r = await as(A, `select queue_anniversaries()`)
+ok('Signed-in users cannot queue anniversaries', /permission denied/.test(r.error ?? ''), r.error)
+await db.query(`select run_notifications()`)
+ok('run_notifications runs without pg_net or pg_cron', true)
+
+// --- memories
+r = await as(A, `insert into movies (household_id, tmdb_id, title) values ($1, 4242, 'Our first film') returning id`, [hid])
+const memMovie = r.rows[0]?.id
+const memPhotoA = `${hid}/${A}/m1.jpg`
+const memPhotoB = `${hid}/${B}/m2.jpg`
+const mem = (who, fields, hh = hid) =>
+  as(who, `insert into memories (household_id, added_by, title, happened_on, milestone, movie_id, food_place_id, photos) values ($1, $2, $3, $4, $5, $6, $7, $8) returning id`,
+    [hh, who, fields.title ?? 'A day', fields.on ?? null, fields.milestone ?? false, fields.movie ?? null, fields.place ?? null, fields.photos ?? []])
+r = await mem(A, { title: 'First date', on: '2024-03-10', milestone: true, movie: memMovie, photos: [memPhotoA] })
+ok('A adds a milestone memory linked to a movie, with a photo', !r.error, r.error)
+const memFirst = r.rows[0]?.id
+r = await as(B, `update memories set photos = $2 where id = $1 returning id`, [memFirst, [memPhotoA, memPhotoB]])
+ok('B adds own photo to the same memory', r.rows.length === 1, r.error)
+r = await mem(A, { title: 'Undated', milestone: true })
+ok('A milestone needs a date', /memories_milestone_dated/.test(r.error ?? ''), r.error)
+r = await mem(A, { title: 'Two links', movie: memMovie, place: pidC })
+ok('A memory links to at most one thing', !!r.error, r.error)
+r = await mem(A, { title: 'Wrong household', movie: midC })
+ok("A cannot link C's movie", /not in this household/.test(r.error ?? ''), r.error)
+r = await mem(A, { title: 'Foreign photo', photos: [`${hidC}/${C}/x.jpg`] })
+ok("A memory's photos must be in the household folder", /folder/.test(r.error ?? ''), r.error)
+r = await mem(A, { title: 'Too many', photos: Array.from({ length: 11 }, (_, i) => `${hid}/${A}/p${i}.jpg`) })
+ok('At most 10 photos', !!r.error, r.error)
+r = await as(C, `select id from memories`)
+ok("C sees none of A's household memories", r.rows.length === 0, r.error)
+r = await as(C, `update memories set title = 'x' returning id`)
+ok("C cannot edit them", r.rows.length === 0, r.error)
+r = await as(A, `insert into storage.objects (bucket_id, name) values ('memory-photos', $1)`, [memPhotoA])
+ok('A uploads a memory photo into own folder', !r.error, r.error)
+r = await as(B, `insert into storage.objects (bucket_id, name) values ('memory-photos', $1)`, [`${hid}/${A}/sneaky.jpg`])
+ok("B cannot upload into A's memory folder", !!r.error, r.error)
+r = await as(B, `select name from storage.objects where bucket_id = 'memory-photos'`)
+ok("B sees A's memory photos", r.rows.length === 1, r.error)
+r = await as(B, `delete from storage.objects where bucket_id = 'memory-photos' returning id`)
+ok('B can delete household memory photos', r.rows.length === 1, r.error)
+
+// Anniversaries (A and B: Singapore, 08:30).
+await db.exec(`delete from notification_outbox`)
+await db.query(`select queue_anniversaries('2027-03-10 00:31+00')`)
+rows = await outbox(A, 'anniversary')
+ok('Milestone anniversary at the morning time', rows.length === 1 && rows[0].title === '3 years ago today' && rows[0].body === 'First date', JSON.stringify(rows))
+ok('…to both of us', (await outbox(B, 'anniversary')).length === 1)
+await db.query(`select queue_anniversaries('2027-03-10 00:50+00')`)
+ok('Once a year', (await outbox(A, 'anniversary')).length === 1)
+await db.exec(`update notification_prefs set anniversaries = false where user_id = '${B}'`)
+await db.exec(`delete from notification_outbox`)
+await db.query(`select queue_anniversaries('2027-03-10 00:31+00')`)
+ok('Not when anniversaries are off', (await outbox(B, 'anniversary')).length === 0 && (await outbox(A, 'anniversary')).length === 1)
+r = await db.query(`select same_day_of_year('2024-02-29', '2027-02-28') a, same_day_of_year('2024-02-29', '2028-02-28') b, same_day_of_year('2024-02-29', '2028-02-29') c`)
+ok('29 February is remembered on the 28th in other years', r.rows[0].a === true && r.rows[0].b === false && r.rows[0].c === true, JSON.stringify(r.rows[0]))
+
+r = await as(A, `delete from movies where id = $1 returning id`, [memMovie])
+ok('Deleting the linked movie…', r.rows.length === 1, r.error)
+r = await as(A, `select movie_id from memories where id = $1`, [memFirst])
+ok('…keeps the memory and drops the link', r.rows.length === 1 && r.rows[0].movie_id === null, r.error)
+r = await as(B, `delete from memories where id = $1 returning id`, [memFirst])
+ok('B deletes the memory', r.rows.length === 1, r.error)
+
 // --- anonymous
 await db.exec(`reset role; select set_config('request.jwt.claim.sub', '', false); set role anon;`)
 for (const t of ['budgets', 'savings_goals', 'goal_entries']) {
@@ -622,10 +800,18 @@ try {
 } catch (e) {
   ok('Anon cannot call create_household()', true, e.message)
 }
+for (const t of ['push_subscriptions', 'notification_prefs', 'notification_outbox', 'memories']) {
+  try {
+    await db.query(`select * from ${t}`)
+    ok(`Anon cannot read ${t}`, false)
+  } catch (e) {
+    ok(`Anon cannot read ${t}`, true, e.message)
+  }
+}
 await db.exec('reset role')
 
 r = await db.query(`select count(*)::int n from pg_publication_tables where pubname = 'supabase_realtime'`)
-ok('Realtime publication includes the 23 tables', r.rows[0].n === 23)
+ok('Realtime publication includes the 24 tables', r.rows[0].n === 24)
 
 console.log(`\n${pass} passed, ${fail} failed`)
 process.exit(fail ? 1 : 0)

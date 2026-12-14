@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { CalendarEvent, CalendarEventInput, EventRepeat } from '../lib/types'
+import type { CalendarEvent, CalendarEventInput, EventReminder, EventRepeat } from '../lib/types'
 import { CATEGORIES, eventRepeatWord } from '../lib/calendar'
 import { todayISO } from '../lib/format'
 import { useCalendar } from '../state/Calendar'
@@ -23,6 +23,7 @@ function blank(startsOn: string): CalendarEventInput {
     repeatEvery: 1,
     repeatUntil: null,
     dateIdeaId: null,
+    reminderMinutes: 60,
   }
 }
 
@@ -218,6 +219,27 @@ export function EventDialog({
             )}
           </div>
 
+          <label className="field">
+            <span>Reminder</span>
+            {timed ? (
+              <select value={form.reminderMinutes ?? ''} onChange={(e) => set({ reminderMinutes: e.target.value === '' ? null : (Number(e.target.value) as EventReminder) })}>
+                <option value="">No reminder</option>
+                <option value="0">When it starts</option>
+                <option value="15">15 minutes before</option>
+                <option value="60">1 hour before</option>
+                <option value="1440">1 day before</option>
+              </select>
+            ) : (
+              <select
+                value={form.reminderMinutes === null ? '' : form.reminderMinutes === 1440 ? '1440' : '0'}
+                onChange={(e) => set({ reminderMinutes: e.target.value === '' ? null : (Number(e.target.value) as EventReminder) })}
+              >
+                <option value="">No reminder</option>
+                <option value="0">The morning of</option>
+                <option value="1440">The morning before</option>
+              </select>
+            )}
+          </label>
           <label className="field">
             <span>Where (optional)</span>
             <input value={form.location ?? ''} onChange={(e) => set({ location: e.target.value || null })} maxLength={200} placeholder="An address or a place name" />

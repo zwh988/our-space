@@ -7,12 +7,13 @@ See `SPEC.md` for product requirements. This file explains how the code meets th
 ```
 Browser (React PWA, GitHub Pages)
   UI (pages/, components/)
-    └─ state/ (Session, Collection, Food, Dates, Tasks, Calendar, Renovation, Toasts)  ← React state only, no backend imports
+    └─ state/ (Session, Collection, Food, Dates, Tasks, Calendar, Renovation, Expenses, Budgets, Memories, Toasts)  ← React state only, no backend imports
          └─ data/backend.ts  — Backend interface  ← the only seam to storage
               ├─ data/supabaseBackend.ts           (managed or self-hosted Supabase)
               └─ data/demoBackend.ts               (local demo, this browser only)
     lib/tmdb.ts — TMDB search/details via a proxy endpoint (or demo catalogue)
     lib/places.ts — Google Places search/details/photos via a proxy endpoint (or demo places)
+    lib/push.ts — Web Push subscribe/unsubscribe on this device; public/push-sw.js — the service worker's push handlers
 
 Supabase project
   Postgres + RLS          supabase/migrations/*.sql
@@ -22,7 +23,11 @@ Supabase project
                           checks for a real user session itself (the gateway also lets the publishable key through)
   Edge Function `places`  supabase/functions/places — read-only Google Places (New) proxy holding the key;
                           same user check; fixed field masks; responses marked no-store
-  Storage buckets         `food-photos`, `date-photos`, `renovation-photos` (private) — <household_id>/<user_id>/<file>.jpg
+  Edge Function `notify`  supabase/functions/notify — sends queued notifications with Web Push (VAPID);
+                          called by the database (pg_net), checks a shared secret, uses the service role
+  pg_cron                 runs public.run_notifications() every minute
+  Storage buckets         `food-photos`, `date-photos`, `renovation-photos`, `receipt-photos`, `memory-photos` (private)
+                          — <household_id>/<user_id>/<file>.jpg
 ```
 
 ## Backend coupling rules
@@ -52,6 +57,8 @@ Supabase project
   - Totals, money parsing/formatting and statuses: `src/lib/renovation.ts`. The import (CSV parsing, column guessing, link resolution) is pure code in `src/lib/renovationImport.ts`, tested in `renovation.test.ts`. Airtable exports links as names, so an option is matched to an item through the Items table's own list of products first, and by the option's item name only when that's unambiguous. `importRenovation` inserts rooms, items, options and wants with ids made on the client, and deletes what it added if a step fails. Photos are fetched from the export's attachment URLs (Airtable allows cross-origin reads), shrunk like rating photos, and uploaded before the rows are added.
 - **Expenses** (`expenses`, `settlements`): amounts are whole cents in `bigint` columns. An expense stores `other_share_cents`, what the person who didn't pay owes the payer; check constraints tie it to `split` (`equal` = half rounded down or up, `other` = the whole amount, `none` = 0, `custom` = 0…amount). A settlement has `paid_by` ≠ `paid_to`. A trigger checks that the people are household members and that `receipt` is in the household's folder of the private `receipt-photos` bucket. The balance is never stored: `balanceFor` in `src/lib/expenses.ts` adds the shares of expenses I paid and the settlements I paid, and subtracts the other person's. Money helpers (`formatMoney`, `parseMoney`) are in `src/lib/money.ts` (Renovation re-exports them).
 - **Budgets** (`budgets`, `savings_goals`, `goal_entries`): a `budgets` row means "from this month on, this category's budget is X": `category` is an Expenses category or `'total'`, `starts_on` is the first of a month, `amount_cents` null clears the budget from then on; one row per household, category and month (upserted). Saving a month's budgets also deletes later rows for the changed categories, so a change applies from that month onward and earlier months keep theirs (`setBudgets`). Spending is never stored: `monthBudget` in `src/lib/budgets.ts` adds up that month's `expenses` (the whole amount, whoever paid). A goal entry's `amount_cents` is positive (put in) or negative (taken out), never 0; a trigger checks the goal is in the same household and `person` is a member. Saved, the monthly amount needed and the on-track pace are worked out in `goalProgress`.
+- **Memories** (`memories`): a title, optional `happened_on`, note, up to 10 photo paths in the private `memory-photos` bucket (any member's folder in the household, since both of us edit every memory) and a `milestone` flag (needs a date). The optional link is four nullable foreign keys (`movie_id`, `food_place_id`, `date_idea_id`, `event_id`, at most one set, `on delete set null`); the client sees it as `link: { kind, id }`. A trigger checks the link and photos belong to the household. Sorting, grouping, "on this day" and anniversaries are in `src/lib/memories.ts` (`anniversaryYears` mirrors `public.same_day_of_year`). Memories data is loaded only under Explore (`MemoriesScope` wraps `/explore` and `/explore/memories`) and by Home's lazy On this day card, which mounts its own provider.
+- **Notifications** (`push_subscriptions`, `notification_prefs`, `notification_outbox`, `calendar_events.reminder_minutes`): see "Notifications" below.
 - **Rating photos** live in private buckets: `food-photos` for food ratings and `date-photos` for date ratings, with the same rules. The description below uses food; dates are identical.
 - **Review photos** live in the private `food-photos` bucket. `food_ratings.photos` holds up to 4 relative paths; a trigger requires each path to be in `<household_id>/<author's user_id>/`. Storage policies: members of the household (first folder) can read; you can upload only into your own folder; any member can delete household photos (deleting a shared place removes both people's reviews). The client shrinks photos to at most 1600 px JPEG before upload (EXIF, including GPS, is dropped) and shows them through short-lived signed URLs. The migration's Storage section is skipped when there's no `storage` schema.
 - **Movies and series share one set of tables.** `movies` holds any watchable title; `media_type` (`movie` | `tv`) says which, and the series-only columns (`season_count`, `episode_count`, `last_air_year`, `show_status`) are null for movies. Uniqueness is `(household_id, media_type, tmdb_id)` because TMDB movie and TV ids are separate number spaces. `watchlist_entries`, `watched_records` (for a series: when you finished it) and `movie_ratings` apply to both unchanged. The table keeps the name `movies` to avoid churning every query; the client calls the kind `MediaKind` (`src/lib/media.ts` holds the wording that differs).
@@ -66,7 +73,7 @@ Supabase project
 
 ## Build, lint and tests
 
-- **Code splitting:** `App.tsx` loads Watch, Food, Dates, Tasks, Calendar and Settings with `React.lazy`; Home, the shell and sign-in are in the first bundle. Home's "To do" and "Coming up" cards (`components/ToDoCard.tsx`, `ComingUpCard.tsx`) are lazy too. The module providers (Collection, Food, Dates, Tasks, Calendar) are in the first bundle because Home and the section pages show their counts; keep them small and keep labels and helpers in the lazy chunks. The Renovation, Expenses and Budgets providers are not: a lazy layout route (`pages/HouseholdScope.tsx`) wraps `/household`, `/household/renovation`, `/household/expenses` and `/household/budgets`, so their state, pages, forms and the importer (its own chunk) load only there; the Household page's cards are lazy components inside that scope. Home's balance card (`BalanceHomeCard` in `pages/Expenses.tsx`) is lazy and mounts its own `ExpensesProvider`. Prefer this pattern for new modules whose counts appear only on their own section page. Only the module's backend methods add to the first load (they're part of the backend object).
+- **Code splitting:** `App.tsx` loads Watch, Food, Dates, Tasks, Calendar and Settings with `React.lazy`; Home, the shell and sign-in are in the first bundle. Home's "To do", "Coming up" and "On this day" cards are lazy too. The module providers (Collection, Food, Dates, Tasks, Calendar) are in the first bundle because Home and the section pages show their counts; keep them small and keep labels and helpers in the lazy chunks. The Renovation, Expenses and Budgets providers are not: a lazy layout route (`pages/HouseholdScope.tsx`) wraps `/household`, `/household/renovation`, `/household/expenses` and `/household/budgets`, so their state, pages, forms and the importer (its own chunk) load only there; the Household page's cards are lazy components inside that scope. Home's balance card (`BalanceHomeCard` in `pages/Expenses.tsx`) is lazy and mounts its own `ExpensesProvider`. Prefer this pattern for new modules whose counts appear only on their own section page. Only the module's backend methods add to the first load (they're part of the backend object).
 - **Demo mode is a build-time constant** (`__DEMO_MODE__`, set in `vite.config.ts` from the Supabase variables; `DEMO_MODE` in `lib/config.ts` re-exports it). Demo-only code is reached only through `if (DEMO_MODE …)` branches, and the sample data modules are built inside `/* @__PURE__ */` calls, so a real build drops them. Keep both patterns when adding demo code.
 - **Lint:** `tools/lint/` is a separate npm package (ESLint, typescript-eslint, `eslint-plugin-react-hooks`, TypeScript 6.0 for parsing only), because typescript-eslint doesn't support TypeScript 7, which the app builds with. `npm run lint:install` once, then `npm run lint`. Disable comments must give a reason (`-- why`); unused ones are errors.
 - **Tests:** `npm test` runs Vitest in jsdom with `--mode demo`, so component tests use the demo backend. Unit tests sit next to the code (`src/lib/*.test.ts`); flows and setup are in `src/test/`.
@@ -86,6 +93,9 @@ Supabase project
 | `VITE_GOOGLE_PLACES` | `.env.local` / CI variable | `on` turns on Google search, live details and photos for Food places. Unset = off (current decision, since Google needs a billing account) |
 | `VITE_PLACES_PROXY_URL` | optional | Google Places proxy endpoint; defaults to `<VITE_SUPABASE_URL>/functions/v1/places` |
 | `GOOGLE_MAPS_API_KEY` | Supabase function secret | Google key used by the `places` proxy; restrict it to "Places API (New)" |
+| `VITE_VAPID_PUBLIC_KEY` | `.env.local` / CI variable | Web Push public key. Empty = Settings says notifications aren't set up |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Supabase function secrets | Web Push keys for `notify` (`npm run vapid` makes a pair); the subject is a `mailto:` contact for push services |
+| `NOTIFY_SECRET` | Supabase function secret + `private.settings` | Shared secret the database sends to `notify` |
 
 No hosts, keys or project ids are hard-coded. With both Supabase variables empty, the app runs in demo mode.
 
@@ -104,6 +114,25 @@ All artwork is PNG files in `public/art/`, loaded through `artUrl()` (`src/lib/a
 - Touch: ≥ 44 px targets, hover effects only under `@media (hover: hover)`, safe-area insets, `dvh` units for full-height layouts.
 - Routing uses a hash router so the app works on any static host (GitHub Pages included) without server rewrites.
 
+## Notifications
+
+**How it flows.** Settings → Notifications subscribes the device (`lib/push.ts`, the VAPID public key) and saves the subscription with `save_push_subscription` (a device's endpoint belongs to whoever turned it on last). Preferences (kinds, morning time, quiet hours, time zone from the device) are one row per person. Everything to send goes into `notification_outbox`, which signed-in users can't read:
+- `queue_task_reminders` / `queue_event_reminders` / `queue_anniversaries` add due items; each has a `dedupe_key` so it's queued once. They only look at a short window (2 hours after the morning time; 15 minutes after a reminder's time), so nothing stale is sent after downtime. `event_starts_on` mirrors `occurrencesBetween` in `lib/calendar.ts`.
+- Triggers on ratings, watchlist, expenses and settlements queue partner activity for the other person if they turned it on, `send_after` the end of their quiet hours.
+- `run_notifications()` (pg_cron, every minute) runs the queue functions and, if anything is due, calls `kick_notify()`, which POSTs to the `notify` function with pg_net. "Send a test" kicks it at once.
+- `notify` claims a batch (`claim_notifications`, `for update skip locked`, retried up to 5 times after 2 minutes), sends to each of the person's devices with `npm:web-push`, removes subscriptions the push service says are gone (404/410) and marks rows sent. Rows are deleted after 30 days.
+- `public/push-sw.js` (loaded into the generated service worker by `workbox.importScripts`) shows the notification and opens its hash route when tapped. The dev server has no service worker, so push only works in a build.
+
+**One-time setup** (hosted or self-hosted Supabase):
+1. `npm run vapid` → prints `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `NOTIFY_SECRET`. Keep them out of the repo.
+2. `npx supabase secrets set VAPID_PUBLIC_KEY=… VAPID_PRIVATE_KEY=… VAPID_SUBJECT=mailto:<your email> NOTIFY_SECRET=…`, then `npx supabase functions deploy notify` (JWT verification is off for it in `config.jsonc`).
+3. `npx supabase db push --remote` (the migration enables pg_cron and pg_net and schedules the job).
+4. In the SQL editor: `insert into private.settings values ('notify_url', 'https://<project-ref>.supabase.co/functions/v1/notify'), ('notify_secret', '<NOTIFY_SECRET>');`
+5. Set the repository variable `VITE_VAPID_PUBLIC_KEY` to the public key and redeploy the site.
+6. On each device: open the installed app → Settings → Notifications → Turn on → Send a test.
+
+Self-hosting: the same steps; set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` for the function if the platform doesn't, and point `notify_url` at the new host.
+
 ## Keep-alive (managed Supabase free plan)
 
 Free projects pause after about a week of inactivity. `.github/workflows/keepalive.yml` calls `public.keepalive()` once a day via `POST /rest/v1/rpc/keepalive`, using the public publishable/anon key. The function returns `'ok'` and reads no data. It is the only thing signed-out callers may execute. Caveats: Supabase does not guarantee what counts as activity, and GitHub disables scheduled workflows in public repos after 60 days without commits. Neither applies once self-hosted.
@@ -113,8 +142,8 @@ Free projects pause after about a week of inactivity. `.github/workflows/keepali
 - **Database:** `pg_dump` against the project's connection string (Supabase dashboard → Connect), e.g.
   `pg_dump --no-owner --no-privileges --schema=public "$DATABASE_URL" > backup.sql`.
   `supabase db dump --data-only` also works. Auth users are in the `auth` schema; dump it separately if accounts should move too (password hashes move with it).
-- **Uploaded files:** rating photos in the `food-photos` and `date-photos` buckets, referenced by relative paths. Copy the bucket with the Storage API or S3-compatible tools (Storage → S3 settings in the dashboard).
-- **In-app:** Settings → "Export our data" downloads one JSON file (format version 8) with movies, series, food places and visits, date ideas and completions, tasks and their completions, calendar events (with the linked date idea's title), the renovation (rooms, items, options and wants, amounts in cents, option photos embedded; loaded at export time since its provider isn't mounted elsewhere), expenses and settle-ups (cents, receipt photos embedded; loaded the same way), budgets, savings goals and their entries (cents; loaded the same way), both people's ratings and reviews, and every rating photo embedded as a data URL.
+- **Uploaded files:** photos in the `food-photos`, `date-photos`, `renovation-photos`, `receipt-photos` and `memory-photos` buckets, referenced by relative paths. Copy the bucket with the Storage API or S3-compatible tools (Storage → S3 settings in the dashboard).
+- **In-app:** Settings → "Export our data" downloads one JSON file (format version 9; 9 adds memories, event reminders and `photosIncluded`) with movies, series, food places and visits, date ideas and completions, tasks and their completions, calendar events (with the linked date idea's title), the renovation (rooms, items, options and wants, amounts in cents, option photos embedded; loaded at export time since its provider isn't mounted elsewhere), expenses and settle-ups (cents, receipt photos embedded; loaded the same way), budgets, savings goals and their entries (cents; loaded the same way), memories (loaded the same way), both people's ratings and reviews, and every photo embedded as a data URL, unless "Include photos" is unticked (then only the photo paths are in the file).
 
 ## Google Places costs
 
@@ -127,8 +156,8 @@ Billed per request by Google (a billing account is required). With fixed field m
 1. Stand up self-hosted Supabase (Docker) on the home server, with HTTPS on a stable hostname — the app is served over HTTPS, so an HTTP backend would be blocked as mixed content.
 2. Apply `supabase/migrations/*` in order to the new database.
 3. Copy data: `pg_dump` the `public` schema (and `auth` for existing accounts) from managed, restore into self-hosted. Keep the JWT secret consistent, or have both people sign in again.
-4. Deploy the `tmdb` and `places` edge functions and set `TMDB_READ_TOKEN` and `GOOGLE_MAPS_API_KEY` on the new instance.
-5. Copy the `food-photos`, `date-photos` and `renovation-photos` Storage buckets.
+4. Deploy the `tmdb`, `places` and `notify` edge functions and set their secrets on the new instance (see Notifications for `notify` and `private.settings`).
+5. Copy the `food-photos`, `date-photos`, `renovation-photos`, `receipt-photos` and `memory-photos` Storage buckets.
 6. Change `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` in CI and redeploy the frontend. No code changes expected.
    Disable or delete `.github/workflows/keepalive.yml`, which is no longer needed (the `keepalive()` function is harmless to keep).
 7. Consider: remote access (reverse proxy / tunnel), TLS renewal, backups of the home server, uptime (the PWA's offline read cache softens short outages), email delivery for auth if magic links/password resets are added.

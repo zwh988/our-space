@@ -3,6 +3,8 @@ import { SUPABASE_ANON_KEY } from '../lib/config'
 import { getSupabase } from '../lib/supabase'
 import { loginToEmail } from '../lib/login'
 import type { BudgetCategory, GoalColor, SavingsGoalInput, CalendarEvent, CalendarEventInput, ExpenseInput, ProductInput, RenovationData, Collection, DateCompletion, DateData, DateIdea, DateIdeaInput, DateRating, FoodData, FoodPlace, FoodPlaceInput, FoodRating, FoodVisit, Membership, Movie, MovieMeta, Rating, SessionUser, Task, TaskCompletion, TaskData, TaskInput, WatchedRecord, WatchlistEntry } from '../lib/types'
+import { DEFAULT_NOTIFICATION_PREFS } from '../lib/types'
+import type { Memory, MemoryInput, MemoryLinkKind } from '../lib/types'
 import type { Backend } from './backend'
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- database rows are mapped by hand into the typed domain objects below */
@@ -123,6 +125,39 @@ const expenseToRow = (e: ExpenseInput) => ({
   receipt: e.receipt,
 })
 
+const LINK_COLUMNS: Record<MemoryLinkKind, string> = { movie: 'movie_id', food: 'food_place_id', date: 'date_idea_id', event: 'event_id' }
+
+function memoryToRow(m: MemoryInput) {
+  const row: Record<string, unknown> = {
+    title: m.title,
+    happened_on: m.happenedOn || null,
+    note: m.note || null,
+    photos: m.photos,
+    milestone: m.milestone && !!m.happenedOn,
+    movie_id: null,
+    food_place_id: null,
+    date_idea_id: null,
+    event_id: null,
+  }
+  if (m.link) row[LINK_COLUMNS[m.link.kind]] = m.link.id
+  return row
+}
+
+function memoryFromRow(r: any): Memory {
+  const kind = (Object.keys(LINK_COLUMNS) as MemoryLinkKind[]).find((k) => r[LINK_COLUMNS[k]])
+  return {
+    id: r.id,
+    title: r.title,
+    happenedOn: r.happened_on,
+    note: r.note,
+    photos: r.photos ?? [],
+    milestone: r.milestone,
+    link: kind ? { kind, id: r[LINK_COLUMNS[kind]] } : null,
+    addedBy: r.added_by,
+    createdAt: r.created_at,
+  }
+}
+
 function eventToRow(e: CalendarEventInput) {
   return {
     title: e.title,
@@ -138,6 +173,7 @@ function eventToRow(e: CalendarEventInput) {
     repeat_every: e.repeatEvery,
     repeat_until: e.repeatUnit ? e.repeatUntil || null : null,
     date_idea_id: e.dateIdeaId || null,
+    reminder_minutes: e.reminderMinutes,
   }
 }
 
@@ -600,6 +636,7 @@ export function createSupabaseBackend(): Backend {
             repeatEvery: r.repeat_every,
             repeatUntil: r.repeat_until,
             dateIdeaId: r.date_idea_id,
+            reminderMinutes: r.reminder_minutes,
             addedBy: r.added_by,
             createdAt: r.created_at,
           }),
@@ -951,6 +988,36 @@ export function createSupabaseBackend(): Backend {
       }
     },
 
+    async loadMemories(householdId) {
+      const rows = check(await sb().from('memories').select('*').eq('household_id', householdId)) as any[]
+      return { memories: rows.map(memoryFromRow) }
+    },
+
+    async addMemory(householdId, input) {
+      const me = await uid()
+      const data = check(await sb().from('memories').insert({ ...memoryToRow(input), household_id: householdId, added_by: me }).select('id').single()) as { id: string }
+      return data.id
+    },
+
+    async updateMemory(memoryId, input) {
+      check(await sb().from('memories').update(memoryToRow(input)).eq('id', memoryId))
+    },
+
+    async deleteMemory(memoryId) {
+      check(await sb().from('memories').delete().eq('id', memoryId))
+    },
+
+    subscribeMemories(householdId, onChange) {
+      const channel = sb()
+        .channel(`memories-${householdId}`)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'memories', filter: `household_id=eq.${householdId}` }, () => onChange())
+        .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'memories' }, () => onChange())
+        .subscribe()
+      return () => {
+        void sb().removeChannel(channel)
+      }
+    },
+
     async uploadPhoto(bucket, householdId, photo) {
       const me = await uid()
       const ext = photo.type === 'image/webp' ? 'webp' : photo.type === 'image/png' ? 'png' : 'jpg'
@@ -973,6 +1040,53 @@ export function createSupabaseBackend(): Backend {
       if (paths.length === 0) return
       check(await sb().storage.from(bucket).remove(paths))
       for (const p of paths) signed.delete(`${bucket}/${p}`)
+    },
+
+    async loadNotificationPrefs() {
+      const me = await uid()
+      const r = check(await sb().from('notification_prefs').select('*').eq('user_id', me).maybeSingle()) as any
+      if (!r) return { ...DEFAULT_NOTIFICATION_PREFS }
+      return {
+        tasks: r.tasks,
+        events: r.events,
+        activity: r.activity,
+        anniversaries: r.anniversaries ?? true,
+        morningTime: hhmm(r.morning_time) ?? '08:30',
+        quietStart: hhmm(r.quiet_start),
+        quietEnd: hhmm(r.quiet_end),
+        timeZone: r.time_zone,
+      }
+    },
+
+    async saveNotificationPrefs(p) {
+      const me = await uid()
+      check(
+        await sb()
+          .from('notification_prefs')
+          .upsert({
+            user_id: me,
+            tasks: p.tasks,
+            events: p.events,
+            activity: p.activity,
+            anniversaries: p.anniversaries,
+            morning_time: p.morningTime,
+            quiet_start: p.quietStart && p.quietEnd ? p.quietStart : null,
+            quiet_end: p.quietStart && p.quietEnd ? p.quietEnd : null,
+            time_zone: p.timeZone,
+          }),
+      )
+    },
+
+    async savePushSubscription(s) {
+      check(await sb().rpc('save_push_subscription', { p_endpoint: s.endpoint, p_p256dh: s.p256dh, p_auth: s.auth, p_device: s.device }))
+    },
+
+    async deletePushSubscription(endpoint) {
+      check(await sb().from('push_subscriptions').delete().eq('endpoint', endpoint))
+    },
+
+    async sendTestNotification() {
+      check(await sb().rpc('send_test_notification'))
     },
 
     async authHeaders() {

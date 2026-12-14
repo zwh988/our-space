@@ -31,6 +31,8 @@ const HouseholdScope = lazy(() => import('./pages/HouseholdScope').then((m) => (
 const RenovationPage = lazy(() => import('./pages/Renovation').then((m) => ({ default: m.RenovationPage })))
 const ExpensesPage = lazy(() => import('./pages/Expenses').then((m) => ({ default: m.ExpensesPage })))
 const BudgetsPage = lazy(() => import('./pages/Budgets').then((m) => ({ default: m.BudgetsPage })))
+const MemoriesScope = lazy(() => import('./pages/Memories').then((m) => ({ default: m.MemoriesScope })))
+const MemoriesPage = lazy(() => import('./pages/Memories').then((m) => ({ default: m.MemoriesPage })))
 const Settings = lazy(() => import('./pages/Settings').then((m) => ({ default: m.Settings })))
 
 function Gate() {
@@ -62,7 +64,10 @@ function Gate() {
                 <Route path="watched" element={<Watched />} />
               </Route>
             ))}
-            <Route path="explore" element={<SectionPage section="explore" />} />
+            <Route element={<MemoriesScope />}>
+              <Route path="explore" element={<SectionPage section="explore" />} />
+              <Route path="explore/memories" element={<MemoriesPage />} />
+            </Route>
             <Route path="explore/food" element={<FoodLayout />}>
               <Route index element={<Navigate to="to-try" replace />} />
               <Route path="to-try" element={<FoodList key="to-try" tab="to-try" />} />

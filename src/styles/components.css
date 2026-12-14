@@ -943,6 +943,32 @@ select {
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
   align-items: start;
 }
+.notify-kinds {
+  border: 0;
+  padding: 0;
+  margin: 12px 0 0;
+  display: grid;
+}
+.notify-kinds legend {
+  font-weight: 800;
+  margin-bottom: 4px;
+}
+.notify-kinds .check,
+.notify-times .check {
+  align-items: flex-start;
+  font-weight: 600;
+}
+.notify-kinds .check input,
+.notify-times .check input {
+  flex: none;
+  margin-top: 1px;
+}
+.notify-times {
+  margin-top: 8px;
+}
+.notify-times input[type='time'] {
+  max-width: 10rem;
+}
 .people-list {
   display: flex;
   flex-wrap: wrap;

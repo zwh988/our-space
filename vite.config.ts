@@ -46,6 +46,7 @@ export default defineConfig(({ mode }) => {
           globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
           globIgnores: ['art/app-icon.png'], // only the source for npm run icons
           navigateFallback: 'index.html',
+          importScripts: ['push-sw.js'], // Web Push handlers (public/push-sw.js)
           runtimeCaching: [
             {
               // Posters and backdrops: keep a local copy so the collection still looks right offline.
