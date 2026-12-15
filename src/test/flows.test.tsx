@@ -32,7 +32,7 @@ describe('demo flows', () => {
   })
 
   it('adds a food place to To try', async () => {
-    const user = await openAs('#/explore/food/to-try')
+    const user = await openAs('#/together/food/to-try')
     await user.click(await screen.findByRole('button', { name: /add a place/i }, SLOW))
     const d = await dialog(/add a place/i)
     await user.type(d.getByLabelText('Name'), 'Test Diner')
@@ -41,7 +41,7 @@ describe('demo flows', () => {
   })
 
   it('adds a date idea, marks it done and rates it', async () => {
-    const user = await openAs('#/explore/dates/jar')
+    const user = await openAs('#/together/dates/jar')
     await user.click(await screen.findByRole('button', { name: /add an idea/i }, SLOW))
     const add = await dialog(/^add a date idea$/i)
     await user.type(add.getByLabelText('Idea'), 'Night swim')
@@ -68,7 +68,7 @@ describe('demo flows', () => {
   })
 
   it('adds a task, ticks it off and reopens it', async () => {
-    const user = await openAs('#/plans/tasks/open')
+    const user = await openAs('#/household/tasks/open')
     await user.click(await screen.findByRole('button', { name: /add a task/i }, SLOW))
     const add = await dialog(/^add a task$/i)
     await user.type(add.getByLabelText('Task'), 'Descale the kettle')
@@ -85,17 +85,17 @@ describe('demo flows', () => {
     await user.click(screen.getByRole('checkbox', { name: 'Tick off “Descale the kettle”' }))
     expect(await detail.findByText(/done by you/i, {}, SLOW)).toBeInTheDocument()
     expect(await screen.findByRole('checkbox', { name: 'Reopen “Descale the kettle”' }, SLOW)).toBeChecked()
-    expect(window.location.hash).toMatch(/^#\/plans\/tasks\/done/)
+    expect(window.location.hash).toMatch(/^#\/household\/tasks\/done/)
 
     // Reopen it from the detail: back to Open, still due today.
     await user.click(detail.getByRole('button', { name: 'Reopen' }))
     expect(await screen.findByRole('checkbox', { name: 'Tick off “Descale the kettle”' }, SLOW)).not.toBeChecked()
-    expect(window.location.hash).toMatch(/^#\/plans\/tasks\/open/)
+    expect(window.location.hash).toMatch(/^#\/household\/tasks\/open/)
     expect(detail.getByText(/due today/i)).toBeInTheDocument()
   })
 
   it('ticks off a repeating task: it moves to its next date and can be undone', async () => {
-    const user = await openAs('#/plans/tasks/open')
+    const user = await openAs('#/household/tasks/open')
     // The sample "Put the bins out" is weekly and due today.
     await user.click(await screen.findByRole('button', { name: /put the bins out/i }, SLOW))
     const detail = within(await screen.findByRole('complementary', { name: 'Task details' }, SLOW))
@@ -105,7 +105,7 @@ describe('demo flows', () => {
     await waitFor(() => expect(detail.queryByText(/due today/i)).not.toBeInTheDocument(), SLOW)
     expect(detail.getByText(dueLabel(addDaysISO(todayISO(), 7), todayISO()))).toBeInTheDocument()
     expect(detail.getAllByText(/^by you/)).toHaveLength(2) // last week's sample tick + this one
-    expect(window.location.hash).toMatch(/^#\/plans\/tasks\/open/)
+    expect(window.location.hash).toMatch(/^#\/household\/tasks\/open/)
 
     // Undo the tick from the history: due today again.
     await user.click(detail.getAllByRole('button', { name: 'Undo' })[0])
@@ -121,7 +121,7 @@ describe('demo flows', () => {
   })
 
   it('adds a timed event for today, shows it in the day, and deletes it', async () => {
-    const user = await openAs('#/plans/calendar')
+    const user = await openAs('#/together/calendar')
     await user.click(await screen.findByRole('button', { name: /add an event/i }, SLOW))
     const add = await dialog(/^add an event$/i)
     await user.type(add.getByLabelText('Event'), 'Pub quiz')
@@ -143,7 +143,7 @@ describe('demo flows', () => {
   })
 
   it('plans a date idea and confirms a past plan', async () => {
-    const user = await openAs('#/explore/dates/jar')
+    const user = await openAs('#/together/dates/jar')
     // "Stargazing" isn't planned yet: plan it for today.
     await user.click(await screen.findByRole('button', { name: /stargazing drive/i }, SLOW))
     let detail = within(await screen.findByRole('complementary', { name: 'Date idea details' }, SLOW))
@@ -159,7 +159,7 @@ describe('demo flows', () => {
     detail = within(await screen.findByRole('complementary', { name: 'Date idea details' }, SLOW))
     await user.click(await detail.findByRole('button', { name: 'We did it' }, SLOW))
     // It moved to Done, with the planned date as the date you did it.
-    await waitFor(() => expect(window.location.hash).toMatch(/^#\/explore\/dates\/done/), SLOW)
+    await waitFor(() => expect(window.location.hash).toMatch(/^#\/together\/dates\/done/), SLOW)
     expect(await detail.findByText(formatDate(addDaysISO(todayISO(), -2)), {}, SLOW)).toBeInTheDocument()
   })
 
@@ -361,7 +361,7 @@ describe('demo flows', () => {
   })
 
   it('adds a milestone memory and shows it on the timeline and milestones', async () => {
-    const user = await openAs('#/explore/memories')
+    const user = await openAs('#/together/memories')
     await user.click(await screen.findByRole('button', { name: /add a memory/i }, SLOW))
     const d = await dialog(/^add a memory$/i)
     await user.type(d.getByLabelText('Title'), 'Got engaged')
@@ -384,9 +384,24 @@ describe('demo flows', () => {
     expect(card.getByRole('link', { name: /a year ago today.*moved in together/i })).toBeInTheDocument()
   })
 
-  it('shows the Memories card on Explore', async () => {
-    await openAs('#/explore')
+  it('shows the Memories card on Together', async () => {
+    await openAs('#/together')
     const card = await screen.findByRole('link', { name: /memories/i }, SLOW)
     await waitFor(() => expect(card).toHaveTextContent('5 memories · 2 milestones'), SLOW)
+  })
+  it('sends old Explore and Plans addresses to their new place', async () => {
+    await openAs('#/plans/tasks/open')
+    await waitFor(() => expect(window.location.hash).toMatch(/^#\/household\/tasks\/open/), SLOW)
+  })
+
+  it('searches from the top of Watch and adds a result straight to the watchlist', async () => {
+    const user = await openAs('#/movies/watchlist')
+    await user.type(await screen.findByRole('searchbox', { name: 'Search movies and series' }, SLOW), 'parasite')
+    const add = await screen.findByRole('button', { name: 'Add Parasite to the watchlist' }, SLOW)
+    await user.click(add)
+    expect(await screen.findByText('On watchlist', {}, SLOW)).toBeInTheDocument()
+    // Clearing the search brings the watchlist back, now with the new title.
+    await user.click(screen.getByRole('button', { name: 'Clear search' }))
+    expect(await screen.findByRole('button', { name: /^Parasite, 2019\. Open details/ }, SLOW)).toBeInTheDocument()
   })
 })

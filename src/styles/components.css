@@ -1003,3 +1003,15 @@ p.tmdb-credit.small {
   margin-top: 32px;
   text-align: center;
 }
+
+/* ---- Section groups (Together: Coming up · Ideas · Memories) ---- */
+.section-group + .section-group {
+  margin-top: calc(var(--gap) * 1.5);
+}
+.section-group-head {
+  margin: 0 0 10px;
+  font-size: 0.95rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-2);
+}

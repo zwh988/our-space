@@ -72,7 +72,7 @@ function TaskBody({ task, onGone }: { task: Task; onGone(): void }) {
   useEffect(() => {
     const tab = pathname.endsWith('/done') ? 'done' : pathname.endsWith('/open') ? 'open' : null
     const want = isDone ? 'done' : 'open'
-    if (tab && tab !== want) navigate(`/plans/tasks/${want}?t=${encodeURIComponent(task.id)}`, { replace: true })
+    if (tab && tab !== want) navigate(`/household/tasks/${want}?t=${encodeURIComponent(task.id)}`, { replace: true })
   }, [isDone, pathname, navigate, task.id])
 
   const run = async (fn: () => Promise<boolean>) => {

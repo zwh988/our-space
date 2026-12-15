@@ -106,7 +106,7 @@ function EventBody({ event, onGone }: { event: CalendarEvent; onGone(): void }) 
       </div>
 
       <div className="detail-actions">
-        <Link className="btn" to={`/plans/calendar?day=${occ?.start ?? event.startsOn}&month=${(occ?.start ?? event.startsOn).slice(0, 7)}&e=${encodeURIComponent(event.id)}`} replace>
+        <Link className="btn" to={`/together/calendar?day=${occ?.start ?? event.startsOn}&month=${(occ?.start ?? event.startsOn).slice(0, 7)}&e=${encodeURIComponent(event.id)}`} replace>
           <CalendarDays size={18} aria-hidden /> Show on calendar
         </Link>
         <button className="btn ghost" disabled={!cal.online} onClick={() => setEditOpen(true)}>
@@ -161,7 +161,7 @@ function EventBody({ event, onGone }: { event: CalendarEvent; onGone(): void }) 
             <dt>Date idea</dt>
             <dd>
               <Heart size={16} aria-hidden />
-              <Link to={`/explore/dates/${ideaDone ? 'done' : 'jar'}?d=${encodeURIComponent(idea.id)}`}>{idea.title}</Link>
+              <Link to={`/together/dates/${ideaDone ? 'done' : 'jar'}?d=${encodeURIComponent(idea.id)}`}>{idea.title}</Link>
             </dd>
           </>
         )}

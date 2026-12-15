@@ -13,7 +13,7 @@ import { StoredPhoto } from '../components/Photos'
 const MemoryDetail = lazy(() => import('../components/MemoryDetail').then((m) => ({ default: m.MemoryDetail })))
 const MemoryDialog = lazy(() => import('../components/MemoryForm').then((m) => ({ default: m.MemoryDialog })))
 
-/** Explore routes: memories data loads only in this part of the app (and for Home's On this day card). */
+/** Together routes: memories data loads only in this part of the app (and for Home's On this day card). */
 export function MemoriesScope() {
   return (
     <MemoriesProvider>
@@ -22,12 +22,12 @@ export function MemoriesScope() {
   )
 }
 
-/** The Explore page's live card. */
+/** The Together page's live card. */
 export function MemoriesCard() {
   const mem = useMemories()
   const milestones = mem.data.memories.filter((m) => m.milestone).length
   return (
-    <Link to="/explore/memories" className="placeholder-card live-card">
+    <Link to="/together/memories" className="placeholder-card live-card">
       <div className="placeholder-icon" style={{ background: 'var(--sun-soft)' }}>
         <Images size={26} aria-hidden />
       </div>
@@ -63,14 +63,14 @@ function OnThisDayInner() {
     <section className="card on-this-day">
       <div className="card-head">
         <h2>On this day</h2>
-        <Link to="/explore/memories" className="link">
+        <Link to="/together/memories" className="link">
           Memories
         </Link>
       </div>
       <ul className="otd-list">
         {list.slice(0, 3).map(({ memory, years }) => (
           <li key={memory.id}>
-            <Link to={`/explore/memories?m=${encodeURIComponent(memory.id)}`} className="otd-item">
+            <Link to={`/together/memories?m=${encodeURIComponent(memory.id)}`} className="otd-item">
               <Thumb memory={memory} />
               <span>
                 <small>{yearsAgoLabel(years)}</small>
@@ -84,7 +84,7 @@ function OnThisDayInner() {
   )
 }
 
-/** Explore → Memories: a timeline by year, all the photos, or the milestones; the memory detail beside (or over) it. */
+/** Together → Memories: a timeline by year, all the photos, or the milestones; the memory detail beside (or over) it. */
 export function MemoriesPage() {
   const mem = useMemories()
   const { id, open, close } = useDetailParam('m')

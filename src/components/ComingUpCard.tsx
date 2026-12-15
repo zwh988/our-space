@@ -17,14 +17,14 @@ export function ComingUpCard() {
     <section className="card coming-up">
       <div className="card-head">
         <h2>Coming up</h2>
-        <Link to="/plans/calendar?view=upcoming" className="link">
+        <Link to="/together/calendar?view=upcoming" className="link">
           Calendar
         </Link>
       </div>
       <ul className="mini-list">
         {rows.slice(0, 5).map(({ day, o }) => (
           <li key={o.event.id + day}>
-            <Link className="mini-row" to={`/plans/calendar?day=${day}&month=${day.slice(0, 7)}&e=${encodeURIComponent(o.event.id)}`}>
+            <Link className="mini-row" to={`/together/calendar?day=${day}&month=${day.slice(0, 7)}&e=${encodeURIComponent(o.event.id)}`}>
               <span className="cat-dot" style={{ background: categoryOf(o.event.category).color }} aria-hidden />
               <span>{o.event.title}</span>
               <span className="muted small">

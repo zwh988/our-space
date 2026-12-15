@@ -17,7 +17,7 @@ export function ToDoCard() {
     <section className="card to-do">
       <div className="card-head">
         <h2>To do</h2>
-        <Link to="/plans/tasks/open?for=mine" className="link">
+        <Link to="/household/tasks/open?for=mine" className="link">
           All tasks
         </Link>
       </div>
@@ -25,7 +25,7 @@ export function ToDoCard() {
         {toDo.slice(0, 5).map((t) => (
           <li key={t.id} className="task-item">
             <TaskCheck task={t} />
-            <button className="task-open" onClick={() => nav(`/plans/tasks/open?t=${t.id}`)}>
+            <button className="task-open" onClick={() => nav(`/household/tasks/open?t=${t.id}`)}>
               <strong>{t.title}</strong>
               <TaskMeta task={t} />
             </button>

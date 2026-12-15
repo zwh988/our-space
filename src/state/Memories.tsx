@@ -21,7 +21,7 @@ const EMPTY: MemoryData = { memories: [] }
 const Ctx = createContext<MemoriesState | null>(null)
 const BUCKET = 'memory-photos'
 
-/** Memories data. Mounted by the Explore routes (MemoriesScope) and by Home's On this day card. */
+/** Memories data. Mounted by the Together routes (MemoriesScope) and by Home's On this day card. */
 export function MemoriesProvider({ children }: { children: ReactNode }) {
   const { membership } = useSession()
   const hid = membership?.household.id ?? null

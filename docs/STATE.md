@@ -1,8 +1,14 @@
 # Project state
 
-_Last updated: 2026-12-14_
+_Last updated: 2026-12-15_
 
 ## Latest changes
+
+- **Navigation and Watch search** (2026-12-15): proposed to the owner after a walkthrough of the demo build and approved (SPEC v1.10).
+  - **Together** replaces Explore and Plans: Coming up (Calendar), Ideas (Food places, Date ideas), Memories. **Tasks moved to Household.** The nav has four tabs (Home, Watch, Together, Household). Routes are now `#/together/{calendar,food,dates,memories}` and `#/household/tasks/…`; `#/explore/*` and `#/plans/*` redirect (`components/Moved.tsx`), so the notification links in the unapplied notifications/memories migrations still land correctly (left as they are).
+  - **Watch:** one search box above every Watch view (`pages/WatchSearch.tsx`) searches movies and series together; results are rows grouped Movies / Series with an **Add** button (fetches full details, then adds), or "On watchlist" / "Watched"; a series result opens under `/series`. While searching, the Movies/Series switch and tabs are hidden. Discover is now **Trending** (last tab; same `/discover` route). `?search=1` focuses the box (Home's "Find movies", empty watchlist, Watched's log links); log mode's tip moved to the layout. Home has a search box under the hero.
+  - `npm test` runs **110** (new: old-address redirect, search-and-add from Watch). Typecheck and lint clean. Checked in the demo build at 375 px and 768 px: Watch search (movies + series, add, open a series result), Together, Household, Home search; no console errors after reload.
+  - Not deployed yet.
 - **Notifications** (2026-12-14): Web Push, proposed to the owner and approved (SPEC §2 Notifications; ARCHITECTURE → Notifications for how it works and the one-time setup). Settings → Notifications: turn on per device, send a test, choose kinds (tasks each morning, calendar reminders, partner activity, milestone anniversaries), morning time, quiet hours (partner activity only). Events have a Reminder field (default 1 hour before; all-day: the morning of / before), also shown in the event detail.
   - Migration `20261214120000_notifications.sql`: `push_subscriptions`, `notification_prefs`, `notification_outbox`, `calendar_events.reminder_minutes`, queue functions, activity triggers, `run_notifications()` scheduled with pg_cron every minute, `kick_notify()` via pg_net (both skipped where the extensions are missing). Edge Function `supabase/functions/notify` (Web Push via `npm:web-push`). `npm run vapid` makes the keys. `public/push-sw.js` holds the service worker's push handlers.
   - **Not live yet:** needs the migration pushed, the function deployed with its secrets, `private.settings` filled in and `VITE_VAPID_PUBLIC_KEY` set (ARCHITECTURE → Notifications, steps 1–6). The `notify` function and real delivery haven't been run anywhere yet (no Deno here); the SQL side is tested.

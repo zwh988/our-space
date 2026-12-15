@@ -18,7 +18,7 @@ import { EmptyState } from '../components/EmptyState'
 import { ShufflePicker } from '../components/ShufflePicker'
 import { BowlArt, Loading } from '../components/Illustrations'
 
-/** Explore → Food places: To try / Visited, with the place detail beside (or over) the list. */
+/** Together → Food places: To try / Visited, with the place detail beside (or over) the list. */
 export function FoodLayout() {
   const food = useFood()
   const { placeId, open, close } = usePlaceDetail()
@@ -39,10 +39,10 @@ export function FoodLayout() {
         </header>
         <div className="subnav-row">
           <nav className="subnav" aria-label="Food places">
-            <NavLink to="/explore/food/to-try" className="subnav-item">
+            <NavLink to="/together/food/to-try" className="subnav-item">
               <Bookmark size={18} aria-hidden /> To try <span className="count">{toTry}</span>
             </NavLink>
-            <NavLink to="/explore/food/visited" className="subnav-item">
+            <NavLink to="/together/food/visited" className="subnav-item">
               <CalendarCheck size={18} aria-hidden /> Visited <span className="count">{visited.size}</span>
             </NavLink>
           </nav>

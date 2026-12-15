@@ -35,7 +35,7 @@ These are shown in empty lists, errors and page headers, at about 160×120 on sc
 |---|---|---|
 | `popcorn.png` | 480×360 | Watchlist is empty, or no match for the filters |
 | `ticket.png` | 480×360 | Watched / Finished is empty, or no match |
-| `search.png` | 480×360 | Discover: before searching, and when nothing is found |
+| `search.png` | 480×360 | Watch search: nothing found; Trending: nothing trending |
 | `dice.png` | 480×360 | Random picker with nothing to pick from |
 | `cloud.png` | 480×360 | Offline, or a search or detail that failed to load |
 | `bowl.png` | 480×360 | Food places header, empty lists, places with no photo |

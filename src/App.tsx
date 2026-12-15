@@ -13,6 +13,7 @@ import { SignIn } from './pages/SignIn'
 import { Onboarding } from './pages/Onboarding'
 import { Home } from './pages/Home'
 import { SectionPage } from './pages/SectionPage'
+import { Moved } from './components/Moved'
 
 // Each section loads when first opened, so the first screen only downloads Home and the shell.
 // AppShell wraps its <Outlet /> in <Suspense>, so the navigation stays put while a section loads.
@@ -65,26 +66,29 @@ function Gate() {
               </Route>
             ))}
             <Route element={<MemoriesScope />}>
-              <Route path="explore" element={<SectionPage section="explore" />} />
-              <Route path="explore/memories" element={<MemoriesPage />} />
+              <Route path="together" element={<SectionPage section="together" />} />
+              <Route path="together/memories" element={<MemoriesPage />} />
             </Route>
-            <Route path="explore/food" element={<FoodLayout />}>
+            <Route path="together/calendar" element={<CalendarPage />} />
+            <Route path="together/food" element={<FoodLayout />}>
               <Route index element={<Navigate to="to-try" replace />} />
               <Route path="to-try" element={<FoodList key="to-try" tab="to-try" />} />
               <Route path="visited" element={<FoodList key="visited" tab="visited" />} />
             </Route>
-            <Route path="explore/dates" element={<DatesLayout />}>
+            <Route path="together/dates" element={<DatesLayout />}>
               <Route index element={<Navigate to="jar" replace />} />
               <Route path="jar" element={<DateList key="jar" tab="jar" />} />
               <Route path="done" element={<DateList key="done" tab="done" />} />
             </Route>
-            <Route path="plans" element={<SectionPage section="plans" />} />
-            <Route path="plans/calendar" element={<CalendarPage />} />
-            <Route path="plans/tasks" element={<TasksLayout />}>
+            {/* Tasks sit under Household but don't need its renovation/expenses/budgets data. */}
+            <Route path="household/tasks" element={<TasksLayout />}>
               <Route index element={<Navigate to="open" replace />} />
               <Route path="open" element={<TaskList key="open" tab="open" />} />
               <Route path="done" element={<TaskList key="done" tab="done" />} />
             </Route>
+            {/* Old Explore/Plans addresses (bookmarks, notification links) go to their new place. */}
+            <Route path="explore/*" element={<Moved />} />
+            <Route path="plans/*" element={<Moved />} />
             {/* Renovation, expenses and budgets data load only in this part of the app, so they add nothing to the first load. */}
             <Route element={<HouseholdScope />}>
               <Route path="household" element={<SectionPage section="household" />} />

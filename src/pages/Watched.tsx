@@ -75,7 +75,7 @@ export function Watched() {
         art={<TicketArt />}
         title={kind === 'tv' ? 'No series finished yet' : 'No movies watched yet'}
         action={
-          <Link to={`/${K.path}/discover?log=1`} className="btn primary">
+          <Link to={`/${K.path}/watched?log=1&search=1`} className="btn primary">
             <History size={18} aria-hidden /> {kind === 'tv' ? 'Log series you’ve finished' : 'Log movies you’ve seen'}
           </Link>
         }
@@ -109,7 +109,7 @@ export function Watched() {
   return (
     <section>
       <div className="toolbar">
-        <Link to={`/${K.path}/discover?log=1`} className="btn picker-btn">
+        <Link to={`/${K.path}/watched?log=1&search=1`} className="btn picker-btn">
           <History size={18} aria-hidden /> {K.logPast}
         </Link>
         <label className="select-wrap">

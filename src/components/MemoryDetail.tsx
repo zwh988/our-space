@@ -176,7 +176,7 @@ function LinkedThing({ link }: { link: MemoryLink }) {
     const p = food.place(link.id)
     if (!p) return <span className="muted">A place that was removed</span>
     return (
-      <Link to={`/explore/food/visited?p=${encodeURIComponent(p.id)}`}>
+      <Link to={`/together/food/visited?p=${encodeURIComponent(p.id)}`}>
         <UtensilsCrossed size={16} aria-hidden /> {p.name}
       </Link>
     )
@@ -185,7 +185,7 @@ function LinkedThing({ link }: { link: MemoryLink }) {
     const i = dates.data.ideas.find((x) => x.id === link.id)
     if (!i) return <span className="muted">A date idea that was removed</span>
     return (
-      <Link to={`/explore/dates/done?d=${encodeURIComponent(i.id)}`}>
+      <Link to={`/together/dates/done?d=${encodeURIComponent(i.id)}`}>
         <Heart size={16} aria-hidden /> {i.title}
       </Link>
     )
@@ -193,7 +193,7 @@ function LinkedThing({ link }: { link: MemoryLink }) {
   const e = cal.data.events.find((x) => x.id === link.id)
   if (!e) return <span className="muted">An event that was removed</span>
   return (
-    <Link to={`/plans/calendar?day=${e.startsOn}&month=${e.startsOn.slice(0, 7)}&e=${encodeURIComponent(e.id)}`}>
+    <Link to={`/together/calendar?day=${e.startsOn}&month=${e.startsOn.slice(0, 7)}&e=${encodeURIComponent(e.id)}`}>
       <Link2 size={16} aria-hidden /> {e.title} · {formatDate(e.startsOn)}
     </Link>
   )

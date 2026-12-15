@@ -19,7 +19,7 @@ import { PixelAvatar } from '../components/PixelAvatar'
 
 const UPCOMING_DAYS = 60
 
-/** Plans → Calendar: a month grid with the chosen day's agenda (side by side when there's room), or an upcoming list. */
+/** Together → Calendar: a month grid with the chosen day's agenda (side by side when there's room), or an upcoming list. */
 export function CalendarPage() {
   const cal = useCalendar()
   const tasks = useTasks()
@@ -277,7 +277,7 @@ function DayList({ day, list, dueTasks, onOpen, emptyText }: { day: string; list
       {dueTasks.map((t) => (
         <li key={t.id} className="task-item cal-task">
           <TaskCheck task={t} />
-          <Link className="task-open" to={`/plans/tasks/open?t=${encodeURIComponent(t.id)}`}>
+          <Link className="task-open" to={`/household/tasks/open?t=${encodeURIComponent(t.id)}`}>
             <strong>{t.title}</strong>
             <span className="task-meta">Task due</span>
           </Link>

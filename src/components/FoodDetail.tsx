@@ -83,7 +83,7 @@ function PlaceBody({ place, onGone }: { place: FoodPlace; onGone(): void }) {
     const tab = pathname.endsWith('/visited') ? 'visited' : pathname.endsWith('/to-try') ? 'to-try' : null
     const want = visited ? 'visited' : 'to-try'
     // Only the open place carries over; each tab has its own sorts and filters.
-    if (tab && tab !== want) navigate(`/explore/food/${want}?p=${encodeURIComponent(place.id)}`, { replace: true })
+    if (tab && tab !== want) navigate(`/together/food/${want}?p=${encodeURIComponent(place.id)}`, { replace: true })
   }, [visited, pathname, navigate, place.id])
 
   useEffect(() => {

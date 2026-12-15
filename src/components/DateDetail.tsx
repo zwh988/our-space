@@ -91,7 +91,7 @@ function IdeaBody({ idea, onGone }: { idea: DateIdea; onGone(): void }) {
   useEffect(() => {
     const tab = pathname.endsWith('/done') ? 'done' : pathname.endsWith('/jar') ? 'jar' : null
     const want = isDone ? 'done' : 'jar'
-    if (tab && tab !== want) navigate(`/explore/dates/${want}?d=${encodeURIComponent(idea.id)}`, { replace: true })
+    if (tab && tab !== want) navigate(`/together/dates/${want}?d=${encodeURIComponent(idea.id)}`, { replace: true })
   }, [isDone, pathname, navigate, idea.id])
 
   const meta = ideaMeta(idea)
@@ -143,7 +143,7 @@ function IdeaBody({ idea, onGone }: { idea: DateIdea; onGone(): void }) {
           </a>
         )}
         {place && (
-          <Link className="btn" to={`/explore/food/${placeVisited ? 'visited' : 'to-try'}?p=${encodeURIComponent(place.id)}`}>
+          <Link className="btn" to={`/together/food/${placeVisited ? 'visited' : 'to-try'}?p=${encodeURIComponent(place.id)}`}>
             <UtensilsCrossed size={18} aria-hidden /> {place.name}
           </Link>
         )}
@@ -171,7 +171,7 @@ function IdeaBody({ idea, onGone }: { idea: DateIdea; onGone(): void }) {
             Planned for <strong>{dateRangeLabel(upcoming.start, upcoming.end, today)}</strong>
             {upcoming.event.startTime ? `, ${timeLabel(upcoming)}` : ''}.
           </p>
-          <Link className="btn small" to={`/plans/calendar?day=${upcoming.start}&month=${upcoming.start.slice(0, 7)}&e=${encodeURIComponent(upcoming.event.id)}`}>
+          <Link className="btn small" to={`/together/calendar?day=${upcoming.start}&month=${upcoming.start.slice(0, 7)}&e=${encodeURIComponent(upcoming.event.id)}`}>
             Open in calendar
           </Link>
         </div>

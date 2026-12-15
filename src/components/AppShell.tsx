@@ -1,6 +1,6 @@
 import { Suspense } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
-import { Compass, Film, Home, House, ListChecks } from 'lucide-react'
+import { Film, HeartHandshake, Home, House } from 'lucide-react'
 import { useSession } from '../state/Session'
 import { Logo, LogoMark } from './Logo'
 import { PixelAvatar } from './PixelAvatar'
@@ -11,8 +11,7 @@ import { Loading } from './Illustrations'
 const NAV = [
   { to: '/', label: 'Home', icon: Home, end: true },
   { to: '/movies', label: 'Watch', icon: Film, end: false },
-  { to: '/explore', label: 'Explore', icon: Compass, end: false },
-  { to: '/plans', label: 'Plans', icon: ListChecks, end: false },
+  { to: '/together', label: 'Together', icon: HeartHandshake, end: false },
   { to: '/household', label: 'Household', icon: House, end: false },
 ]
 

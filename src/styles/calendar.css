@@ -1,4 +1,4 @@
-/* Plans → Calendar. The month grid and the day's agenda sit side by side when the list pane is wide enough
+/* Together → Calendar. The month grid and the day's agenda sit side by side when the list pane is wide enough
    (a container query, so it also reacts to the detail panel opening), and stack otherwise. */
 
 .cal-page {

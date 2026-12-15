@@ -7,7 +7,6 @@ export const MODULES: Record<string, ModuleInfo> = {
 }
 
 export const SECTION_MODULES = {
-  explore: [],
-  plans: [],
+  together: [],
   household: ['smarthome'],
 } as const

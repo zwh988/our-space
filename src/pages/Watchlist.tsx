@@ -95,7 +95,7 @@ export function Watchlist() {
         art={<PopcornArt />}
         title="The watchlist is empty"
         action={
-          <Link to={`/${K.path}/discover`} className="btn primary">
+          <Link to={`/${K.path}/watchlist?search=1`} className="btn primary">
             Find something to watch
           </Link>
         }

@@ -18,7 +18,7 @@ import { EmptyState } from '../components/EmptyState'
 import { ShufflePicker } from '../components/ShufflePicker'
 import { JarArt, Loading } from '../components/Illustrations'
 
-/** Explore → Date ideas: the jar and the ones we've done, with the idea detail beside (or over) the list. */
+/** Together → Date ideas: the jar and the ones we've done, with the idea detail beside (or over) the list. */
 export function DatesLayout() {
   const dates = useDates()
   const { id, open, close } = useIdeaDetail()
@@ -39,10 +39,10 @@ export function DatesLayout() {
         </header>
         <div className="subnav-row">
           <nav className="subnav" aria-label="Date ideas">
-            <NavLink to="/explore/dates/jar" className="subnav-item">
+            <NavLink to="/together/dates/jar" className="subnav-item">
               <Sparkles size={18} aria-hidden /> In the jar <span className="count">{inJar}</span>
             </NavLink>
-            <NavLink to="/explore/dates/done" className="subnav-item">
+            <NavLink to="/together/dates/done" className="subnav-item">
               <Heart size={18} aria-hidden /> Done <span className="count">{done.size}</span>
             </NavLink>
           </nav>

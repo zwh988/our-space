@@ -818,3 +818,50 @@
 .status-show {
   background: var(--paper-2);
 }
+
+/* ---- Watch search (one box above every Watch view; results from movies and series together) ---- */
+.watch-search {
+  margin-bottom: 12px;
+}
+.home-search {
+  margin: var(--gap) 0;
+}
+.watch-results-group + .watch-results-group {
+  margin-top: 18px;
+}
+.search-result {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.search-result .movie-row {
+  flex: 1;
+  min-width: 0;
+}
+.result-add {
+  flex: none;
+  min-height: 44px;
+}
+.result-state {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 0 8px;
+  font-size: 0.85rem;
+  color: var(--ink-2);
+}
+.kind-tag {
+  display: inline-block;
+  padding: 0 6px;
+  margin-right: 4px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  background: var(--paper-2);
+  color: var(--ink);
+}
+.kind-tag.kind-tv {
+  background: var(--grape-soft);
+}

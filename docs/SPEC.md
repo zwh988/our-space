@@ -18,6 +18,7 @@ Revision history
 - v1.8 (2026-12-07) — Expenses module under Household (who paid, equal / custom / for-the-other / not-shared splits, a running balance with Settle up, fixed categories, a monthly by-category view, one receipt photo). No import and no link to Renovation.
 - v1.9 (2026-12-07) — Budgets module under Household: a monthly budget per Expenses category plus an optional overall total, counting the whole household's spending; and savings goals (wedding, renovation, mortgage deposit…) with money put in and taken out, a monthly amount needed and on-track pace. Replaces the Budgets placeholder.
 
+- v1.10 (2026-12-15) — Navigation: Explore and Plans merged into **Together** (Calendar, Food places, Date ideas, Memories); Tasks moved to Household; four tabs. Watch: one search box above every view searching movies and series together, with an Add button on each result; Discover became Trending; a search box on Home. Approved by the owner.
 ---
 
 ## 1. Product vision
@@ -38,7 +39,7 @@ It should feel personal, colourful and fun rather than like productivity softwar
 
 ### First release: Movies (the only functional module)
 
-- **Discovery:** search TMDB; show poster, title, year, genres, synopsis and other metadata; movie detail page; add to watchlist.
+- **Discovery:** one search box at the top of every Watch view (and on Home) searches TMDB movies and series together; results are grouped Movies / Series, each with an **Add** button (or “On watchlist” / “Watched”), and tapping a result opens its detail. A **Trending** tab shows this week's trending titles. Detail shows poster, title, year, genres, synopsis and other metadata.
 - **Shared watchlist:** one list for both; both add/remove; poster-grid or list view; sort and filter; random movie picker.
 - **Watched history:** mark watched; shared history with watch date; revisit details and ratings. Past viewings can be logged retroactively (today / yesterday / any past date / “don’t remember”); the date can be added or changed later.
 - **Individual ratings and reviews:** each person has their own tier and optional review; independent; both shown on the detail page; editable by the author only; unrated stays unrated.
@@ -56,7 +57,7 @@ It should feel personal, colourful and fun rather than like productivity softwar
 ### Series (added after the first release)
 
 Works like Movies, with no episode tracking (decided 2026-12-04: only whether you've finished it matters).
-- **Discover:** search TMDB TV; trending series; detail shows years aired (e.g. 2019–2023 or 2021–present), number of seasons and episodes, and whether the show has ended, been cancelled or is still running.
+- **Search and Trending:** series come up in the same Watch search as movies; Trending has its own series list; detail shows years aired (e.g. 2019–2023 or 2021–present), number of seasons and episodes, and whether the show has ended, been cancelled or is still running.
 - **Watchlist:** the same shared list, filters and random picker as movies. "Shortest first" becomes "Fewest episodes"; there's no length filter.
 - **Finished:** the series' version of Watched. It records when you finished the show (date optional, can be logged retroactively), and you can finish it again for a rewatch.
 - **Ratings:** one S–D tier and optional review per person for the whole show.
@@ -81,6 +82,8 @@ Works like Movies, with no episode tracking (decided 2026-12-04: only whether yo
 
 ### Tasks (added 2026-12-05)
 
+Under Household (moved from Plans on 2026-12-15).
+
 - **A task** has a title, optional notes, an optional due date (Today / Tomorrow / Pick a date / No due date; no time of day), and who it's for: either of us (the default), me, or my partner. Both of you can add, edit, tick off and delete any task.
 - **Repeats** (optional, need a due date): every N days, weeks, months or years. A repeating task never goes to Done: ticking it records who did it and moves the due date to the next date after today, skipping missed dates. Monthly and yearly repeats keep the day you set (31 Jan → 28 Feb → 31 Mar).
 - **Open / Done:** a one-off task moves to Done when ticked; Reopen moves it back. A tick can be undone straight away from the toast, and a repeating task's latest tick can be undone from its detail (the due date goes back).
@@ -89,6 +92,8 @@ Works like Movies, with no episode tracking (decided 2026-12-04: only whether yo
 - **Not included (decided 2026-12-05):** reminders (added 2026-12-14: the morning message under Notifications), times of day, subtasks/checklists, lists or categories, priority, attachments, private tasks, calendar sync.
 
 ### Calendar (added 2026-12-05)
+
+Under Together (moved from Plans on 2026-12-15).
 
 - **An event** has a title, a date (or a start and end date, "over several days"), all day or a start time with an optional end time, a category, who it's for (both of us, the default, me, or my partner), an optional place and notes. Times are wall-clock times with no time zone. Both of you can add, edit and delete any event.
 - **Categories** (fixed, each with a colour): Us, Family & friends, Work, Travel, Birthdays.
@@ -146,7 +151,7 @@ Web Push to the devices where each person turns them on (Settings → Notificati
 
 ### Memories (added 2026-12-14)
 
-Under Explore. Proposed to the owner and approved.
+Under Together (was Explore until 2026-12-15). Proposed to the owner and approved.
 
 - **A memory:** a title, a date (or "don't remember"), an optional note, up to 10 photos and who added it. Either of us can edit or delete any memory.
 - **Goes with (optional):** one thing already in the app: a movie or series, a food place, a date idea or a calendar event, shown as a link. Deleting that thing keeps the memory.
@@ -176,10 +181,11 @@ Visible in navigation / module overview with a consistent "planned" treatment an
 Conventional app navigation (no virtual-house navigation):
 
 1. **Home** — overview, recent movies, shortcuts, upcoming features.
-2. **Watch** — a Movies / Series switch, then Discover · Watchlist · Watched (Finished for series).
-3. **Explore** — Food places and Date ideas (live); future memories.
-4. **Plans** — Tasks and Calendar (live).
-5. **Household** — Expenses, Budgets and Renovation (live); future household management.
+2. **Watch** — a search box (movies and series together), then a Movies / Series switch and Watchlist · Watched (Finished for series) · Trending.
+3. **Together** — grouped as Coming up (Calendar), Ideas (Food places, Date ideas) and Memories (all live). Replaces Explore and Plans (merged 2026-12-15).
+4. **Household** — Tasks, Expenses, Budgets and Renovation (live); Smart home planned.
+
+Old `#/explore/…` and `#/plans/…` addresses redirect to their new place (`#/together/…`, Tasks to `#/household/tasks/…`), so saved links and queued notification links keep working.
 
 The home screen must be useful before future modules exist.
 

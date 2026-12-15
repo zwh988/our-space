@@ -33,6 +33,7 @@ export function Home() {
   const dates = useDates()
   const { me, partner, membership, user } = useSession()
   const nav = useNavigate()
+  const [homeQ, setHomeQ] = useState('')
   const [picker, setPicker] = useState(false)
   const [datePicker, setDatePicker] = useState(false)
   const openMovie = (m: Movie, tab = 'watchlist') => nav(`/${KIND[m.kind].path}/${tab}?m=${m.tmdbId}`)
@@ -78,7 +79,7 @@ export function Home() {
           title: p.name,
           date: d,
           sub: d ? `Visited ${formatDate(d, { day: 'numeric', month: 'short' })}` : 'Visited',
-          go: () => nav(`/explore/food/visited?p=${p.id}`),
+          go: () => nav(`/together/food/visited?p=${p.id}`),
         }
       }),
     ...dates.data.ideas
@@ -90,7 +91,7 @@ export function Home() {
           title: i.title,
           date: d,
           sub: d ? `Date · ${formatDate(d, { day: 'numeric', month: 'short' })}` : 'Date',
-          go: () => nav(`/explore/dates/done?d=${i.id}`),
+          go: () => nav(`/together/dates/done?d=${i.id}`),
         }
       }),
   ].sort((a, b) => compareWatchedDesc(a.date, b.date))
@@ -141,6 +142,27 @@ export function Home() {
         </div>
       </section>
 
+      <form
+        className="searchbar home-search"
+        role="search"
+        onSubmit={(e) => {
+          e.preventDefault()
+          const q = homeQ.trim()
+          nav(q ? `/movies/watchlist?q=${encodeURIComponent(q)}` : '/movies/watchlist?search=1')
+        }}
+      >
+        <Search size={20} aria-hidden />
+        <input
+          type="search"
+          inputMode="search"
+          enterKeyHint="search"
+          placeholder="Find a movie or series to add…"
+          aria-label="Search movies and series"
+          value={homeQ}
+          onChange={(e) => setHomeQ(e.target.value)}
+        />
+      </form>
+
       <div className="home-grid">
         <Suspense fallback={null}>
           <ComingUpCard />
@@ -156,7 +178,7 @@ export function Home() {
             <button className="btn primary" onClick={() => setPicker(true)} disabled={movieWatchlist.length === 0}>
               <Dices size={18} aria-hidden /> Pick a movie
             </button>
-            <Link to="/movies/discover" className="btn">
+            <Link to="/movies/watchlist?search=1" className="btn">
               <Search size={18} aria-hidden /> Find movies
             </Link>
           </div>
@@ -169,7 +191,7 @@ export function Home() {
             <button className="btn primary" onClick={() => setDatePicker(true)} disabled={jar.length === 0}>
               <Dices size={18} aria-hidden /> Pick from the jar
             </button>
-            <Link to="/explore/dates" className="btn">
+            <Link to="/together/dates" className="btn">
               <HeartIcon size={18} aria-hidden /> Date ideas
             </Link>
           </div>
@@ -207,7 +229,7 @@ export function Home() {
             </div>
           ) : (
             <p className="muted">
-              Nothing yet — <Link to="/movies/discover">search for a movie</Link> to start your list.
+              Nothing yet — <Link to="/movies/watchlist?search=1">search for a movie</Link> to start your list.
             </p>
           )}
         </section>
@@ -251,7 +273,7 @@ export function Home() {
                 <small>Ready</small>
               </span>
             </Link>
-            <Link to="/explore/food" className="module-tile live">
+            <Link to="/together/food" className="module-tile live">
               <span className="module-icon" style={{ background: 'var(--grape-soft)' }}>
                 <UtensilsCrossed size={20} aria-hidden />
               </span>
@@ -260,7 +282,7 @@ export function Home() {
                 <small>Ready</small>
               </span>
             </Link>
-            <Link to="/explore/dates" className="module-tile live">
+            <Link to="/together/dates" className="module-tile live">
               <span className="module-icon" style={{ background: 'var(--pink-soft)' }}>
                 <HeartIcon size={20} aria-hidden />
               </span>
@@ -269,7 +291,7 @@ export function Home() {
                 <small>Ready</small>
               </span>
             </Link>
-            <Link to="/explore/memories" className="module-tile live">
+            <Link to="/together/memories" className="module-tile live">
               <span className="module-icon" style={{ background: 'var(--sun-soft)' }}>
                 <Images size={20} aria-hidden />
               </span>
@@ -278,7 +300,7 @@ export function Home() {
                 <small>Ready</small>
               </span>
             </Link>
-            <Link to="/plans/calendar" className="module-tile live">
+            <Link to="/together/calendar" className="module-tile live">
               <span className="module-icon" style={{ background: 'var(--sky-soft)' }}>
                 <CalendarDays size={20} aria-hidden />
               </span>
@@ -287,7 +309,7 @@ export function Home() {
                 <small>Ready</small>
               </span>
             </Link>
-            <Link to="/plans/tasks" className="module-tile live">
+            <Link to="/household/tasks" className="module-tile live">
               <span className="module-icon" style={{ background: 'var(--mint-soft)' }}>
                 <CheckSquare size={20} aria-hidden />
               </span>
@@ -346,7 +368,7 @@ export function Home() {
         open={datePicker}
         onClose={() => setDatePicker(false)}
         items={jar.map((i) => ({ id: i.id, title: i.title, sub: ideaMeta(i) }))}
-        onChoose={(id) => nav(`/explore/dates/jar?d=${id}`)}
+        onChoose={(id) => nav(`/together/dates/jar?d=${id}`)}
         title="Tonight’s date is…"
         scopeNote={`Picking from all ${jar.length} ideas in the jar`}
         chooseLabel="Let’s do this"

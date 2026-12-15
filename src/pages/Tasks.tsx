@@ -14,7 +14,7 @@ import { TaskCheck, TaskMeta } from '../components/TaskBits'
 import { EmptyState } from '../components/EmptyState'
 import { ChecklistArt, Loading } from '../components/Illustrations'
 
-/** Plans → Tasks: open and done tasks, with the task detail beside (or over) the list. */
+/** Household → Tasks: open and done tasks, with the task detail beside (or over) the list. */
 export function TasksLayout() {
   const tasks = useTasks()
   const { id, open, close } = useTaskDetail()
@@ -34,10 +34,10 @@ export function TasksLayout() {
         </header>
         <div className="subnav-row">
           <nav className="subnav" aria-label="Tasks">
-            <NavLink to="/plans/tasks/open" className="subnav-item">
+            <NavLink to="/household/tasks/open" className="subnav-item">
               <ListTodo size={18} aria-hidden /> Open <span className="count">{tasks.data.tasks.length - done}</span>
             </NavLink>
-            <NavLink to="/plans/tasks/done" className="subnav-item">
+            <NavLink to="/household/tasks/done" className="subnav-item">
               <CheckCircle2 size={18} aria-hidden /> Done <span className="count">{done}</span>
             </NavLink>
           </nav>
